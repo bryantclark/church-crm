@@ -1,16 +1,15 @@
 import { useMutation } from '@tanstack/react-query'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
+import { WhoCanVisit } from '../../cards/WhoCanVisit'
 import { call, queries, useAction, useChange } from '../../lib/api'
 import { nameOf } from '../../lib/format'
-import { canVisit } from '../../lib/roles'
-import { Button, Done, List, Options, Panel, PersonItem, Problem, Row, Screen, Sheet, T } from '../../ui'
+import { Button, Done, List, Panel, PersonItem, Problem, Row, Screen, T } from '../../ui'
 
 /** What an assistant proposed, with real names. Also shown inside Claude. */
 export default function Suggestion() {
   const { batch } = useLocalSearchParams<{ batch: string }>()
   const { data, error } = useAction('listSuggestions', { batchId: batch })
-  const { data: staff = [] } = useAction('listStaff')
   const [asking, setAsking] = useState(false)
   const [suggestion] = data ?? []
   const people = suggestion?.people ?? []
@@ -82,19 +81,12 @@ export default function Suggestion() {
         )}
         {action !== 'look' && <Button title="Dismiss" onPress={() => settle.mutate({ ids })} />}
       </Row>
-      <Sheet
+      <WhoCanVisit
         title={someone && !another ? `Who can visit ${nameOf(someone.name)}?` : 'Who can visit them?'}
         open={asking}
         onClose={() => setAsking(false)}
-      >
-        <Options
-          options={staff.filter(canVisit).map(({ id, name }) => ({ value: id, name }))}
-          onPick={(userId) => {
-            setAsking(false)
-            assign.mutate(userId)
-          }}
-        />
-      </Sheet>
+        onPick={(userId) => assign.mutate(userId)}
+      />
     </Screen>
   )
 }

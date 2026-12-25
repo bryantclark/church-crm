@@ -88,7 +88,7 @@ test.concurrent('a visitation worker sees only the people assigned to them', asy
     .toBe(1)
   expect(await page.getByText('He would love').count()).toBe(0)
   await page.goto(`${world.url}/person/${church.person('Mabel Stroud')}`)
-  await see(page, /not found|find/i)
+  await see(page, 'Not found, or your role cannot do this.')
 })
 
 test.concurrent('an attendance volunteer marks people, even without a signal', async ({ expect }) => {
@@ -124,7 +124,7 @@ test.concurrent('an outing marks itself, works without a signal, and leaves noth
   await page.context().setOffline(true)
   await stand(page, second, 90)
   await see(page, 'No signal')
-  await button(page, /^(No answer|Not home)$/).click()
+  await button(page, 'No answer').click()
   await button(page, /Take the survey/).click()
   await button(page, 'Looking').click()
   await button(page, 'Save and keep walking').click()

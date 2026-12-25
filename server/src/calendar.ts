@@ -50,17 +50,14 @@ export async function feed(token: string) {
 const redirectUri = `${env.URL}/calendar/google`
 const sign = (text: string) => createHmac('sha256', env.SECRET).update(text).digest('base64url')
 
-const signedIn = z.object({
-  user: z.string(),
-  church: z.string().optional(),
-  viewAs: z.string().optional(),
-  expires: z.number(),
-})
+const request = z.object({ user: z.string(), church: z.string(), inApp: z.boolean(), expires: z.number() })
 
 /** Where to send someone to connect their Google Calendar, or null when this server has no Google key. */
-export function googleUrl(who: Who) {
+export function googleUrl({ user, church }: Who, inApp: boolean) {
   if (!env.GOOGLE_CLIENT_ID) return null
-  const state = Buffer.from(JSON.stringify({ ...who, expires: Date.now() + 600_000 })).toString('base64url')
+  const state = Buffer.from(JSON.stringify({ user, church, inApp, expires: Date.now() + 600_000 })).toString(
+    'base64url',
+  )
   return `https://accounts.google.com/o/oauth2/v2/auth?${new URLSearchParams({
     client_id: env.GOOGLE_CLIENT_ID,
     redirect_uri: redirectUri,
@@ -72,12 +69,26 @@ export function googleUrl(who: Who) {
   })}`
 }
 
-export async function finishGoogle(code: string, signedState: string) {
+function readState(signedState: string) {
   const [state = '', signature = ''] = signedState.split('.')
   const expected = Buffer.from(sign(state))
   const given = Buffer.from(signature)
   if (expected.length !== given.length || !timingSafeEqual(expected, given)) throw new Refused('Bad state')
-  const { expires, ...who } = signedIn.parse(JSON.parse(Buffer.from(state, 'base64url').toString()))
+  return request.parse(JSON.parse(Buffer.from(state, 'base64url').toString()))
+}
+
+/** Google sends people here in a browser. This takes them back to the app, which knows who they are. */
+export function backToApp(code: string, state: string) {
+  const { inApp } = readState(state)
+  return `${inApp ? 'churchcards://' : '/'}settings?${new URLSearchParams({ code, state })}`
+}
+
+/** Refuses unless the same person asked, so nobody can be tricked into connecting their calendar to someone else. */
+export async function googleRefreshToken(code: string, state: string, who: Who) {
+  const { user, church, expires } = readState(state)
+  if (user !== who.user || church !== who.church) {
+    throw new Refused('Someone else asked for this. Connect Google again.')
+  }
   if (expires < Date.now()) throw new Refused('That took too long. Connect Google again.')
   const { refresh_token: token } = await googleToken({
     grant_type: 'authorization_code',
@@ -85,12 +96,7 @@ export async function finishGoogle(code: string, signedState: string) {
     redirect_uri: redirectUri,
   })
   if (!token) throw new Error('Google sent no refresh token')
-  await as(
-    who,
-    (sql) => sql`insert into calendar ${sql({ googleRefreshToken: token })}
-    on conflict (church_id, user_id) do update set google_refresh_token = excluded.google_refresh_token`,
-  )
-  await syncCalendar(who)
+  return token
 }
 
 /** Google's answer, or null when there is none, such as for an event that was already deleted. */
@@ -111,6 +117,10 @@ async function googleToken(body: Record<string, string>) {
   return tokens.parse(await google('https://oauth2.googleapis.com/token', init))
 }
 
+/** For visits that changed: brings the calendars of the people making them up to date. */
+export const syncCalendars = ({ church }: Who, visits: readonly { userId: string }[]) =>
+  Promise.all([...new Set(visits.map(({ userId }) => userId))].map((user) => syncCalendar({ user, church })))
+
 /** Makes the user's upcoming visits in Google Calendar match the app. */
 export async function syncCalendar(who: Who) {
   const [link] = await as(
@@ -126,9 +136,10 @@ export async function syncCalendar(who: Who) {
   const headers = { authorization: `Bearer ${token}`, 'content-type': 'application/json' }
   const calendar = 'https://www.googleapis.com/calendar/v3/calendars/primary/events'
   const now = new Date()
-  const wanted = (await events(link.token)).filter((event) => event.startsAt > now)
+  const tag = `${who.church} ${who.user}`
+  const wanted = (await events(link.token)).filter((event) => end(event) > now)
 
-  const query = { privateExtendedProperty: `churchCards=${who.church}`, timeMin: now.toISOString(), maxResults: '2500' }
+  const query = { privateExtendedProperty: `churchCards=${tag}`, timeMin: now.toISOString(), maxResults: '2500' }
   const { items } = eventList.parse(await google(`${calendar}?${new URLSearchParams(query)}`, { headers }))
   const gone = items.filter(({ id }) => !wanted.some((event) => googleId(event) === id))
   await Promise.all(gone.map(({ id }) => google(`${calendar}/${id}`, { method: 'DELETE', headers })))
@@ -140,7 +151,7 @@ export async function syncCalendar(who: Who) {
       location: event.address ?? undefined,
       start: { dateTime: event.startsAt.toISOString() },
       end: { dateTime: end(event).toISOString() },
-      extendedProperties: { private: { churchCards: who.church } },
+      extendedProperties: { private: { churchCards: tag } },
     })
     const updated = await google(`${calendar}/${googleId(event)}`, { method: 'PUT', headers, body })
     if (!updated) await google(calendar, { method: 'POST', headers, body })

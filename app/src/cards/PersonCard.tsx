@@ -124,14 +124,14 @@ function Weeks({ person: { weeks, status } }: { person: Output<'getPerson'> }) {
               flex: 1,
               height: 22,
               borderRadius: 6,
-              backgroundColor: here ? '#2f70d6' : 'rgba(18, 64, 127, .09)',
+              backgroundColor: here ? color.mark : 'rgba(18, 64, 127, .09)',
             }}
           />
         ))}
       </Row>
       <T as="small">
         {status === 'contact' && !came
-          ? 'Contacts are removed after a year without activity'
+          ? 'Contacts are removed after a while without activity'
           : `Here ${came} of the last 13 weeks`}
       </T>
     </View>

@@ -47,6 +47,7 @@ type Everything = {
 
 const others = [
   'church',
+  'staff',
   'note',
   'assignment',
   'gathering',

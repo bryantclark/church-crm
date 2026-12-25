@@ -21,6 +21,12 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npm run check
-      - run: npm run build -w app
       - run: npx playwright install --with-deps --only-shell chromium
       - run: npm test
+
+  hosting:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - run: e2e/hosting.sh

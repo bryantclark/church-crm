@@ -1,6 +1,6 @@
 import { useMutation } from '@tanstack/react-query'
-import { router } from 'expo-router'
-import { useState } from 'react'
+import { router, useLocalSearchParams } from 'expo-router'
+import { useEffect, useEffectEvent, useState } from 'react'
 import { Linking, Platform, View } from 'react-native'
 import { AddressField } from '../cards/AddressField'
 import { call, useAction, useChange } from '../lib/api'
@@ -89,8 +89,17 @@ function Church() {
 }
 
 function Calendar() {
-  const { data: calendar, error } = useAction('getCalendar')
+  const { data: calendar, error } = useAction('getCalendar', { inApp: Platform.OS !== 'web' })
   const reset = useChange('resetCalendar')
+  const connect = useChange('connectGoogle')
+  // Google sends people back here with these.
+  const { code, state } = useLocalSearchParams<{ code?: string; state?: string }>()
+  const finish = useEffectEvent(() => {
+    if (!code || !state) return
+    router.setParams({ code: undefined, state: undefined })
+    connect.mutate({ code, state })
+  })
+  useEffect(() => finish(), [code])
   if (!calendar) return <Problem error={error} />
   const { google, googleUrl, feedUrl } = calendar
   return (
@@ -113,7 +122,7 @@ function Calendar() {
       </T>
       <T as="small">Anyone with the address can see your visits. If it gets out, make a new one.</T>
       <Link title="Make a new address and disconnect" onPress={() => reset.mutate()} />
-      <Problem error={reset.error} />
+      <Problem error={reset.error ?? connect.error} />
     </Panel>
   )
 }

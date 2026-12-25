@@ -8,7 +8,7 @@ beforeAll(async () => {
   headers = { authorization: `Bearer ${it.pastor.token}`, 'x-church': it.church }
 })
 
-test.each(['nothing', 'constructor', '__proto__', 'role', 'moment'])('%s is not an action', async (name) => {
+test.each(['nothing', 'constructor', '__proto__', 'role', 'saveHouse'])('%s is not an action', async (name) => {
   expect((await post(`/api/${name}`, {}, headers)).status).toBe(404)
 })
 

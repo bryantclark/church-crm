@@ -2,6 +2,7 @@ import type { Status } from '@church-cards/server/actions'
 import { ChevronRight } from 'lucide-react-native'
 import { type ReactNode } from 'react'
 import { StyleSheet, View } from 'react-native'
+import { nameOf } from '../lib/format'
 import { Avatar, StatusTag, Sun } from './badges'
 import { type TapProps, Tap } from './buttons'
 import { Row, Grow, Panel } from './layout'
@@ -50,7 +51,6 @@ export const PersonItem = ({
   first,
   sub,
   away,
-  end,
   style,
   ...props
 }: TapProps & {
@@ -58,13 +58,12 @@ export const PersonItem = ({
   first?: boolean
   sub?: string
   away?: string
-  end?: ReactNode
 }) => (
   <Item first={first} style={style} {...props}>
     <Avatar name={person.name} />
     <Grow>
       <T as="name" numberOfLines={2}>
-        {person.name ?? 'Unnamed'}
+        {nameOf(person.name)}
       </T>
       {sub && <T as="small">{sub}</T>}
       {away && (
@@ -76,7 +75,7 @@ export const PersonItem = ({
         </Row>
       )}
     </Grow>
-    {end ?? (person.status && <StatusTag status={person.status} />)}
+    {person.status && <StatusTag status={person.status} />}
   </Item>
 )
 

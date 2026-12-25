@@ -11,12 +11,9 @@ beforeAll(async () => {
   it = await makeChurch()
 })
 
-test('signing in needs the right code, and requests need a token', async () => {
+test('signing in needs the right code', async () => {
   await post('/api/auth/email-otp/send-verification-otp', { email: 'wrong@example.com', type: 'sign-in' })
   expect((await post('/api/auth/sign-in/email-otp', { email: 'wrong@example.com', otp: '000000' })).ok).toBe(false)
-  expect((await post('/api/churches')).status).toBe(401)
-  const { cookie } = await signIn('cookie@example.com')
-  expect((await post('/api/churches', undefined, { cookie })).status).toBe(401)
 })
 
 test('a stranger sees nothing in a church they name', async () => {

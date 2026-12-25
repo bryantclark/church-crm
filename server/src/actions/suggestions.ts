@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { action } from '../action.ts'
+import { addressLine } from './houses.ts'
 
 export type Suggestion = {
   batchId: string
@@ -17,7 +18,7 @@ export const listSuggestions = action(
     json_agg(json_build_object('id', s.id, 'personId', p.id, 'name', p.name, 'address', h.address) order by p.name) as people
   from suggestion s join person p on p.id = s.person_id
   left join lateral (
-    select concat_ws(' ', h.address, nullif(h.unit, '')) as address from residence r join house h on h.id = r.house_id
+    select ${addressLine(sql)} as address from residence r join house h on h.id = r.house_id
     where r.person_id = p.id limit 1) h on true
   where s.decided_at is null and (${batchId ?? null}::uuid is null or s.batch_id = ${batchId ?? null})
     and (s.action <> 'look' or ${batchId !== undefined})

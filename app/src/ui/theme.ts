@@ -6,6 +6,8 @@ export const color = {
   faint: '#7d90a8',
   blue: '#1f62c9',
   deep: '#174a99',
+  mark: '#2f70d6',
+  icon: '#3a4f6b',
   sun: '#ffc83a',
   white: '#ffffff',
   danger: '#a3231b',

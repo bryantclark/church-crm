@@ -43,6 +43,14 @@ create table app_user (
   "updatedAt" timestamptz not null default now()
 );
 
+-- What a church calls someone who works there. It stays after their roles end, for old notes and the log.
+create table staff (
+  church_id uuid not null default current_church() references church on delete cascade,
+  user_id uuid not null references app_user on delete cascade,
+  name text not null,
+  primary key (church_id, user_id)
+);
+
 -- One row per role, so a person can hold several. Deleting the row ends access on the next query.
 create table membership (
   church_id uuid not null default current_church() references church on delete cascade,
@@ -114,7 +122,6 @@ create table assignment (
   church_id uuid not null default current_church(),
   person_id uuid not null,
   user_id uuid not null references app_user on delete cascade,
-  due_on date,
   starts_at timestamptz,
   completed_at timestamptz,
   foreign key (church_id, person_id) references person (church_id, id) on delete cascade
@@ -143,7 +150,7 @@ create table address_point (
   unique (address, unit, city, state, zip)
 );
 create index on address_point using gist (location);
-create index on address_point (address text_pattern_ops);
+create index on address_point (lower(address) text_pattern_ops);
 
 
 -- Attendance -------------------------------------------------------------------------------------
@@ -359,7 +366,8 @@ $$;
 -- Leaders may join any outing. Volunteers keep this after it ends so offline phones can still upload.
 create function can_upload(outing uuid) returns boolean
   language sql stable security definer set search_path = public, pg_temp
-  as $$ select has_role('pastor', 'admin') or outing = any (my_outings(include_ended => true)) $$;
+  as $$ select outing = any (my_outings(include_ended => true))
+    or has_role('pastor', 'admin') and exists (select from outing o where o.id = outing and o.church_id = current_church()) $$;
 
 create function gathering_is_open(gathering uuid) returns boolean
   language sql stable security definer set search_path = public, pg_temp as $$
@@ -367,14 +375,6 @@ create function gathering_is_open(gathering uuid) returns boolean
     select from gathering g
     where g.id = gathering and g.church_id = current_church()
       and g.starts_at between now() - interval '1 day' and now() + interval '1 day')
-$$;
-
--- Unlike reading, this stays true after the outing ends so offline phones can still upload.
-create function can_answer(field uuid, visit uuid) returns boolean
-  language sql stable security definer set search_path = public, pg_temp as $$
-  select field = any (fields_for('outreach')) and exists (
-    select from visit v
-    where v.id = visit and v.user_id = me() and v.outing_id = any (my_outings(include_ended => true)))
 $$;
 
 
@@ -410,6 +410,9 @@ create policy leaders_read on app_user for select
   using (has_role('pastor', 'admin')
     and exists (select from membership m where m.user_id = app_user.id));
 
+create policy own_read on staff for select using (user_id = me());
+create policy leaders_read on staff for select using ((select has_role('pastor', 'admin')));
+
 create policy own_read on membership for select using (user_id = me());
 create policy leaders_read on membership for select using ((select has_role('pastor', 'admin')));
 -- Pastors cannot remove their own pastor role, so a church always has one.
@@ -435,7 +438,7 @@ create policy taker on attendance
 create policy taker_add_visitor on person for insert
   with check (has_role('attendance') and status = 'visitor');
 
-create policy staff_read on field for select using (my_roles() <> '{}');
+create policy staff_read on field for select using (visible_to && (select my_roles()));
 create policy leaders on field using (has_role('pastor') or (has_role('admin') and 'admin' = any (visible_to)));
 create policy outreach_read on form for select using ((select has_role('outreach')));
 create policy outreach_read on form_field for select using ((select has_role('outreach')));
@@ -446,11 +449,7 @@ create policy outreach_read on outing_volunteer for select using (user_id = me()
 create policy outreach_read on outing_house for select using (outing_id = any ((select my_outings())::uuid[]));
 create policy outreach_read on house for select
   using (id in (select house_id from outing_house where outing_id = any ((select my_outings())::uuid[])));
-create policy outreach_add on visit for insert
-  with check (user_id = me() and outing_id = any (my_outings(include_ended => true)));
 create policy outreach_read on visit for select
-  using (user_id = me() and outing_id = any ((select my_outings())::uuid[]));
-create policy outreach_edit on visit for update
   using (user_id = me() and outing_id = any ((select my_outings())::uuid[]));
 
 create policy leaders on field_value
@@ -467,9 +466,6 @@ create policy outreach_read on field_value for select
     outing_id = any ((select my_outings())::uuid[])
     or house_id in (select house_id from outing_house where outing_id = any ((select my_outings())::uuid[]))
     or visit_id in (select id from visit where user_id = me() and outing_id = any ((select my_outings())::uuid[]))));
-create policy outreach_add on field_value for insert with check (can_answer(field_id, visit_id));
-create policy outreach_edit on field_value for update
-  using (visit_id is not null and can_answer(field_id, visit_id));
 
 create policy own_write on access_log for insert with check (user_id = me() and my_roles() <> '{}');
 create policy pastor_read on access_log for select using ((select has_role('pastor')));
@@ -495,7 +491,7 @@ begin
   end if;
   insert into church (name) values (create_church.name) returning id into church;
   insert into membership values (church, me(), 'pastor');
-  update app_user u set name = pastor where u.id = me();
+  insert into staff values (church, me(), pastor);
   insert into field (church_id, applies_to, name, type, visible_to, position) values
     (church, 'person', 'Phone', 'phone', '{pastor,admin,visitation}', 1),
     (church, 'person', 'Email', 'email', '{pastor,admin,visitation}', 2),
@@ -526,18 +522,24 @@ $$;
 -- Replaces someone's roles, adding them first if their email is new. They sign in with that email.
 create function set_staff(email text, name text, roles staff_role[]) returns uuid
   language plpgsql security definer set search_path = public, pg_temp as $$
-declare staff uuid;
+declare someone uuid;
 begin
+  -- Two pastors take turns, so they cannot remove each other.
+  perform from church where id = current_church() for no key update;
   if not has_role('pastor') then raise insufficient_privilege; end if;
-  insert into app_user as u (email, name) values (lower(set_staff.email), set_staff.name)
-    on conflict on constraint app_user_email_key do update set name = coalesce(nullif(u.name, ''), excluded.name)
-    returning id into staff;
-  if staff = me() and 'pastor' <> all (roles) then
+  insert into app_user as u (email) values (lower(set_staff.email))
+    on conflict on constraint app_user_email_key do update set email = excluded.email returning id into someone;
+  insert into staff (user_id, name) values (someone, set_staff.name)
+    on conflict on constraint staff_pkey do update set name = excluded.name;
+  if someone = me() and 'pastor' <> all (roles) then
     raise exception 'You cannot remove your own pastor role.';
   end if;
-  delete from membership m where m.church_id = current_church() and m.user_id = staff and m.role <> all (roles);
-  insert into membership select current_church(), staff, r from unnest(roles) r on conflict do nothing;
-  return staff;
+  delete from membership m where m.church_id = current_church() and m.user_id = someone and m.role <> all (roles);
+  insert into membership select current_church(), someone, r from unnest(roles) r on conflict do nothing;
+  if not roles && '{pastor,admin,visitation}' then
+    delete from assignment a where a.church_id = current_church() and a.user_id = someone and a.completed_at is null;
+  end if;
+  return someone;
 end $$;
 
 -- The attendance screen: names only, people who come most often to this series first.
@@ -579,6 +581,13 @@ create function complete_assignment(assignment uuid) returns void
   where a.id = assignment and a.user_id = me() and a.church_id = current_church() and has_role('visitation')
 $$;
 
+-- Volunteers changing visits to the same house take turns, so its "do not return" flag comes out right.
+create function lock_houses(visit uuid, house uuid default null) returns void
+  language sql security definer set search_path = public, pg_temp as $$
+  select from house h where h.id = lock_houses.house or h.id = (select v.house_id from visit v where v.id = visit)
+  order by h.id for no key update
+$$;
+
 -- Takes back a "do not return" tap, unless the house was flagged some other way.
 create function unflag(visit uuid) returns void
   language sql security definer set search_path = public, pg_temp as $$
@@ -592,6 +601,7 @@ create function remove_visit(id uuid) returns void
 begin
   if not exists (select from visit v where v.id = remove_visit.id and v.user_id = me()
                  and can_upload(v.outing_id)) then return; end if;
+  perform lock_houses(remove_visit.id);
   perform unflag(remove_visit.id);
   delete from visit v where v.id = remove_visit.id;
 end $$;
@@ -601,12 +611,14 @@ create function upload_visit(id uuid, outing uuid, house uuid, at timestamptz, r
   returns void language plpgsql security definer set search_path = public, pg_temp as $$
 begin
   if not can_upload(outing)
-     or exists (select from visit v where v.id = upload_visit.id and v.user_id is distinct from me()) then
+     or exists (select from visit v where v.id = upload_visit.id
+                and (v.user_id is distinct from me() or v.outing_id is distinct from outing)) then
     raise insufficient_privilege;
   end if;
+  perform lock_houses(upload_visit.id, house);
   perform unflag(upload_visit.id);
   insert into visit (id, outing_id, house_id, visited_at, result)
-    values (upload_visit.id, outing, house, at, upload_visit.result)
+    values (upload_visit.id, outing, house, least(at, now()), upload_visit.result) -- a phone's clock can be fast
     on conflict on constraint visit_pkey do update
       set house_id = excluded.house_id, visited_at = excluded.visited_at, result = excluded.result;
   delete from field_value where visit_id = upload_visit.id;
@@ -702,28 +714,30 @@ create function ai_people()
   select ai_ticket((select ai_key()), p.id), p.status,
          case when max(g.starts_at) is not null
               then least(extract(day from now() - max(g.starts_at))::int / 7, 13) end,
-         ai_habit(count(distinct date_trunc('week', g.starts_at))
+         ai_habit(count(distinct date_trunc('week', g.starts_at at time zone c.timezone))
            filter (where g.starts_at > now() - interval '13 weeks')),
-         ai_habit(count(distinct date_trunc('week', g.starts_at))
+         ai_habit(count(distinct date_trunc('week', g.starts_at at time zone c.timezone))
            filter (where g.starts_at between now() - interval '26 weeks' and now() - interval '13 weeks')),
          coalesce(p.absence_snoozed_until > current_date, false)
            or exists (select from assignment a where a.person_id = p.id and a.completed_at is null)
            or exists (select from suggestion s where s.person_id = p.id and s.action <> 'look'
                      and s.created_at > now() - interval '30 days')
-  from person p
+  from person p join church c on c.id = p.church_id
   left join attendance a on a.person_id = p.id
   left join gathering g on g.id = a.gathering_id and g.starts_at <= now()
   where p.church_id = current_church() and p.status <> 'contact' and not p.hide_from_ai
     and (select ai_key()) is not null
   group by p.id
+  order by 1 -- Any other order would link today's tickets to yesterday's.
 $$;
 
 -- Weekly totals. Counts under 5 come back null, and gathering names are left out because staff type them.
 create function ai_attendance() returns table (week date, people bigint)
-  language sql stable security definer set search_path = public, pg_temp as $$
-  select date_trunc('week', g.starts_at)::date,
+  language sql security definer set search_path = public, pg_temp as $$
+  insert into access_log (action) select 'ai_attendance' where ai_key() is not null;
+  select date_trunc('week', g.starts_at at time zone c.timezone)::date,
          case when count(distinct a.person_id) >= 5 then count(distinct a.person_id) end
-  from gathering g left join attendance a on a.gathering_id = g.id
+  from gathering g join church c on c.id = g.church_id left join attendance a on a.gathering_id = g.id
   where g.church_id = current_church() and g.starts_at between now() - interval '26 weeks' and now()
     and (select ai_key()) is not null
   group by 1 order by 1
@@ -753,7 +767,7 @@ create function ai_travel(tickets text[]) returns table (from_ticket text, to_ti
     join house h on h.id = r.house_id and h.location is not null and h.do_not_visit_at is null)
   select a.ticket, b.ticket, greatest(5, ceil(min(st_distance(a.location, b.location)) / 620 / 5) * 5)::int
   from stop a join stop b on a.ticket < b.ticket
-  group by 1, 2
+  group by 1, 2 order by 1, 2
 $$;
 
 -- Books visits for the user only. Booking the same person again moves the visit.
@@ -779,7 +793,8 @@ $$;
 
 -- Surveys hold questions, not answers. Questions volunteers cannot see are left out.
 create function ai_surveys() returns table (id uuid, name text, questions json)
-  language sql stable security definer set search_path = public, pg_temp as $$
+  language sql security definer set search_path = public, pg_temp as $$
+  insert into access_log (action) select 'ai_surveys' where ai_key() is not null;
   select s.id, s.name, coalesce(json_agg(json_build_object('question', q.name, 'type', q.type, 'choices', q.options)
     order by x.position) filter (where q.id is not null), '[]')
   from form s left join form_field x on x.form_id = s.id
@@ -882,6 +897,11 @@ revoke insert, update, delete on spatial_ref_sys, address_point from app;
 revoke insert, delete on church, app_user from app;
 revoke update, delete on access_log from app;
 grant execute on all functions in schema public to app;
-revoke execute on function unflag(uuid) from app;
+revoke execute on function unflag(uuid), lock_houses(uuid, uuid) from app;
+-- These read table statistics, which hold real locations.
+revoke execute on function st_estimatedextent(text, text), st_estimatedextent(text, text, text),
+  st_estimatedextent(text, text, text, boolean), _postgis_stats(regclass, text, text), _postgis_index_extent(regclass, text),
+  _postgis_selectivity(regclass, text, geometry, text),
+  _postgis_join_selectivity(regclass, text, regclass, text, text) from public, app;
 grant execute on function ai_church(), ai_people(), ai_attendance(), ai_travel(text[]), ai_book(text[], timestamptz[]),
   ai_suggest(suggestion_action, text[], text), ai_surveys(), ai_save_survey(uuid, text, jsonb) to ai;

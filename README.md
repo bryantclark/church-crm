@@ -17,8 +17,8 @@ Needs Node 22.18 or later, and Postgres 16 with PostGIS on `localhost`, with a s
 
 ```sh
 npm install
-npm run build -w app      # the website
-npm run demo              # everything, with a made-up church, at localhost:3000
+npx playwright install chromium   # for the browser tests
+npm run demo                      # everything, with a made-up church, at localhost:3000
 ```
 
 | | |

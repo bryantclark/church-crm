@@ -147,25 +147,23 @@ select eq('sees only the active outing''s houses', count(*), 3::bigint) from hou
 select eq('no gate code', count(*), 0::bigint) from field_value where house_id is not null;
 select eq('skips members, not hidden ones', array_agg(address), '{1 Oak St}') from outing_map(id(1)) where skip;
 select eq('ended outing map is gone', count(*), 0::bigint) from outing_map(id(2));
-insert into visit (id, house_id, outing_id) values (id(1), id(3), id(1)) on conflict (id) do nothing;
-insert into visit (id, house_id, outing_id) values (id(1), id(3), id(1)) on conflict (id) do nothing;
+select upload_visit(id(1), id(1), id(3), now(), null, jsonb_build_object(id(3), 'bible'));
+select upload_visit(id(1), id(1), id(3), now(), null, jsonb_build_object(id(3), 'bible'));
 select eq('retrying an upload does not duplicate', count(*), 1::bigint) from visit;
-insert into field_value (field_id, visit_id, value) values (id(3), id(1), '"bible"');
 select eq('answers a survey', count(*), 1::bigint) from field_value where visit_id = id(1);
-insert into visit (id, house_id, outing_id) values (id(2), id(4), id(2));
-insert into field_value (field_id, visit_id, value) values (id(3), id(2), '"late"');
+select upload_visit(id(2), id(2), id(4), now(), null, jsonb_build_object(id(3), 'late'));
 select eq('can upload after the outing but not read back', count(*), 1::bigint) from visit;
 select denied('cannot visit a house outside the outing',
-  format('insert into visit (house_id, outing_id) values (%L, %L)', id(5), id(1)));
-select denied('cannot answer a field hidden from outreach',
-  format('insert into field_value (field_id, visit_id, value) values (%L, %L, %L)', id(4), id(1), '1'));
+  format('select upload_visit(%L, %L, %L, now(), null, %L)', id(8), id(1), id(5), '{}'));
+select denied('cannot skip the upload rules', format('insert into visit (house_id, outing_id) values (%L, %L)', id(3), id(1)));
+select denied('cannot edit a visit directly', 'update visit set visited_at = now()');
 select denied('cannot add people', $$insert into person (name) values ('X')$$);
 select eq('adds a missing house', add_missing_house(id(1), '9 Elm St', '', 'Dayton', 'OH', '45402', -84.1, 39.7) is not null, true);
 select eq('cannot probe a known address', add_missing_house(id(1), '5 Oak St', '', 'Dayton', 'OH', '45402', -84.1, 39.7), null);
 select upload_visit(id(2), id(2), id(4), now(), 'talked', jsonb_build_object(id(3), 'later', id(4), 'hidden field'));
 select upload_visit(id(2), id(2), id(4), now(), 'talked', jsonb_build_object(id(3), 'later'));
 select denied('cannot upload to an outing they were not on', format('select upload_visit(%L, %L, %L, now(), null, %L)', id(8), id(9), id(4), '{}'));
-update visit set result = 'do_not_return' where id = id(1);
+select upload_visit(id(1), id(1), id(3), now(), 'do_not_return', '{}');
 select eq('do not return flags the house', do_not_visit, true) from outing_map(id(1)) where address = '3 Oak St';
 select upload_visit(id(1), id(1), id(3), now(), 'talked', '{}');
 select eq('taking it back clears the flag', do_not_visit, false) from outing_map(id(1)) where address = '3 Oak St';
@@ -191,7 +189,7 @@ select eq('new church gets default fields', count(*), 11::bigint) from field;
 select eq('and a survey', count(*), 3::bigint) from form_field;
 select eq('and shows in my churches', array_agg(name), '{New}') from my_churches();
 select eq('and its creator is pastor', my_roles(), '{pastor}');
-select eq('and has a name', name, 'Pat') from app_user where id = me();
+select eq('and has a name', name, 'Pat') from staff;
 select set_config('app.user_id', '', true);
 select eq('logged out sees nothing', count(*), 0::bigint) from person;
 
@@ -215,7 +213,8 @@ select eq('can read no table', string_agg(relname, ','), null) from pg_class
     and relname not in ('spatial_ref_sys', 'geometry_columns', 'geography_columns');
 select eq('can call only its eight functions', array_agg(proname::text order by proname), '{ai_attendance,ai_book,ai_church,ai_people,ai_save_survey,ai_suggest,ai_surveys,ai_travel}')
   from pg_proc p where pronamespace = 'public'::regnamespace and has_function_privilege('ai', p.oid, 'execute')
-    and xmin = (select xmin from pg_proc where proname = 'ai_people');
+    and proname not in ('id', 'login', 'eq', 'denied', 'answer') -- the helpers above
+    and not exists (select from pg_depend d where d.objid = p.oid and d.deptype = 'e'); -- PostGIS
 select denied('cannot read names', 'select name from person');
 select denied('cannot use the roster', format('select * from roster(%L)', id(1)));
 select denied('cannot make a ticket', format('select ai_ticket(ai_key(), %L)', id(1)));
@@ -258,7 +257,7 @@ select eq('the pastor sees who it was', array_agg(p.name), '{Ann}')
   from suggestion s join person p on p.id = s.person_id where s.batch_id = :'batch';
 select eq('and the booked visit, moved not doubled', array_agg(p.name || ' ' || extract(hour from starts_at at time zone 'utc')), '{"Ann 15"}')
   from assignment a join person p on p.id = a.person_id where user_id = id(1);
-select eq('and what the assistant did', array_agg(distinct action), '{ai_book,ai_people,ai_save_survey,ai_suggest,ai_travel}') from access_log;
+select eq('and what the assistant did', array_agg(distinct action), '{ai_attendance,ai_book,ai_people,ai_save_survey,ai_suggest,ai_surveys,ai_travel}') from access_log;
 select login(2);
 select eq('others do not see my suggestions', count(*), 0::bigint) from suggestion;
 select login(1);

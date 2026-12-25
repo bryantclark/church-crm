@@ -165,15 +165,13 @@ function Empty({ searching }: { searching: boolean }) {
 type PersonRowProps = { person: Person; first: boolean; selected: boolean; onPress: () => void }
 
 function PersonRow({ person, first, selected, onPress }: PersonRowProps) {
-  const { data: church } = useAction('getChurch')
   const { weeksAway } = person
-  const isAway = church && weeksAway !== null && weeksAway >= church.absenceWeeks
   return (
     <PersonItem
       person={person}
       first={first}
       sub={person.address ?? 'No address yet'}
-      away={isAway ? `${weeksAway} weeks away` : undefined}
+      away={weeksAway !== null ? `${weeksAway} weeks away` : undefined}
       onPress={onPress}
       style={selected && { backgroundColor: color.tint }}
     />

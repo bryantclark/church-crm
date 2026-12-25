@@ -1,7 +1,8 @@
 import { z } from 'zod'
 import { action, one, moment } from '../action.ts'
-import { syncCalendar } from '../calendar.ts'
+import { syncCalendars } from '../calendar.ts'
 import { point, roadMiles, shortest, type Point } from '../route.ts'
+import { addressLine } from './houses.ts'
 import type { Status } from './people.ts'
 
 export type Pin = Point & { personId: string; name: string | null; status: Status; houseId: string; address: string }
@@ -9,8 +10,8 @@ export type Pin = Point & { personId: string; name: string | null; status: Statu
 export const listPins = action(
   z.void(),
   (sql) => sql<Pin[]>`
-  select person_id, name, status, house_id, concat_ws(' ', address, nullif(unit, '')) as address,
-         st_x(location::geometry) as lon, st_y(location::geometry) as lat from mapped_person`,
+  select person_id, name, status, house_id, ${addressLine(sql)} as address,
+         st_x(location::geometry) as lon, st_y(location::geometry) as lat from mapped_person h`,
 )
 
 export type Visit = {
@@ -20,41 +21,43 @@ export type Visit = {
   visitor: string
   name: string | null
   startsAt: Date | null
-  dueOn: string | null
 }
 
 export const listVisits = action(
   z.void(),
   (sql) => sql<Visit[]>`
-  select a.id, a.person_id, a.user_id, u.name as visitor, p.name, a.starts_at, a.due_on::text
-  from assignment a join person p on p.id = a.person_id left join app_user u on u.id = a.user_id
-  where a.completed_at is null order by a.starts_at nulls last, a.due_on nulls last, p.name`,
+  select a.id, a.person_id, a.user_id, u.name as visitor, p.name, a.starts_at
+  from assignment a join person p on p.id = a.person_id left join staff u using (user_id)
+  where a.completed_at is null order by a.starts_at nulls last, p.name`,
 )
+
+type Owner = { userId: string }
 
 export const assignVisit = action(
   z.object({ personId: z.uuid(), userId: z.uuid(), startsAt: moment.optional() }),
   async (sql, { startsAt = null, ...visit }) => {
     await sql`insert into assignment ${sql({ ...visit, startsAt })}
       on conflict (person_id, user_id) where completed_at is null do update set starts_at = coalesce(excluded.starts_at, assignment.starts_at)`
+    return [{ userId: visit.userId }]
   },
-  syncCalendar,
+  syncCalendars,
 )
 
 export const completeVisit = action(
   z.object({ id: z.uuid() }),
-  async (sql, { id }) => {
-    const [done] = await sql`update assignment set completed_at = now() where id = ${id} returning id`
-    if (!done) await sql`select complete_assignment(${id})`
+  async (sql, { id }, { user }) => {
+    const done = await sql<Owner[]>`update assignment set completed_at = now() where id = ${id} returning user_id`
+    if (done.length) return done
+    await sql`select complete_assignment(${id})`
+    return [{ userId: user }]
   },
-  syncCalendar,
+  syncCalendars,
 )
 
 export const cancelVisit = action(
   z.object({ id: z.uuid() }),
-  async (sql, { id }) => {
-    one(await sql`delete from assignment where id = ${id} returning id`)
-  },
-  syncCalendar,
+  async (sql, { id }) => [one(await sql<Owner[]>`delete from assignment where id = ${id} returning user_id`)],
+  syncCalendars,
 )
 
 type Stop = Point & { id: string; name: string | null; address: string }
@@ -65,9 +68,9 @@ export const planRoute = action(
   async (sql, { personIds: ids, start }) => {
     const personIds = [...new Set(ids)]
     const stops = await sql<Stop[]>`
-      select distinct on (person_id) person_id as id, name, concat_ws(' ', address, nullif(unit, '')) as address,
+      select distinct on (person_id) person_id as id, name, ${addressLine(sql)} as address,
              st_x(location::geometry) as lon, st_y(location::geometry) as lat
-      from mapped_person where person_id = any (${personIds}::uuid[])`
+      from mapped_person h where person_id = any (${personIds}::uuid[])`
     const listed = personIds.flatMap((id) => stops.find((stop) => stop.id === id) ?? [])
     const from = start ? [start] : []
     const ordered = shortest<Point | Stop>([...from, ...listed])

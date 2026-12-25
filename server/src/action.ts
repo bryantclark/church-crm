@@ -4,14 +4,14 @@ import type { Sql, Who } from './db.ts'
 export type Action<I extends z.ZodType = z.ZodType, O = unknown> = {
   input: I
   run: (sql: Sql, input: z.output<I>, who: Who) => Promise<O>
-  /** Runs after the transaction commits. Failures are logged, not returned. */
-  after?: (who: Who) => Promise<void>
+  /** Runs with the result after the transaction commits. Failures are logged, not returned. */
+  after?: (who: Who, output: O) => Promise<unknown>
 }
 
 export const action = <I extends z.ZodType, O>(
   input: I,
   run: Action<I, O>['run'],
-  after?: Action['after'],
+  after?: Action<I, O>['after'],
 ): Action<I, O> => ({ input, run, after })
 
 /** A time with its time zone, such as 2027-05-20T14:00:00Z. */

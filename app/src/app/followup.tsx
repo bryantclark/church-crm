@@ -1,14 +1,13 @@
 import { router } from 'expo-router'
 import { useState } from 'react'
+import { WhoCanVisit } from '../cards/WhoCanVisit'
 import { useAction, useChange } from '../lib/api'
-import { plural } from '../lib/format'
-import { canVisit } from '../lib/roles'
-import { Avatar, Button, Done, Grow, Panel, Problem, Row, Screen, Segments, T, Tag, Tap, Options, Sheet } from '../ui'
+import { nameOf, plural } from '../lib/format'
+import { Avatar, Button, Done, Grow, Panel, Problem, Row, Screen, Segments, T, Tag, Tap } from '../ui'
 
 export default function FollowUp() {
   const { data: church } = useAction('getChurch')
   const { data: absent, error } = useAction('listAbsent')
-  const { data: staff = [] } = useAction('listStaff')
   const [asking, setAsking] = useState<string>()
   const saveChurch = useChange('saveChurch')
   const assign = useChange('assignVisit')
@@ -36,7 +35,7 @@ export default function FollowUp() {
             <Row>
               <Avatar name={name} />
               <Grow>
-                <T as="name">{name ?? 'Unnamed'}</T>
+                <T as="name">{nameOf(name)}</T>
                 <T as="small">
                   {weeksPresent} of 13 weeks before that{phone && `. ${phone}`}
                 </T>
@@ -66,15 +65,11 @@ export default function FollowUp() {
           </Row>
         </Panel>
       ))}
-      <Sheet title="Who can visit?" open={!!asking} onClose={() => setAsking(undefined)}>
-        <Options
-          options={staff.filter(canVisit).map(({ id, name }) => ({ value: id, name }))}
-          onPick={(userId) => {
-            if (asking) assign.mutate({ personId: asking, userId })
-            setAsking(undefined)
-          }}
-        />
-      </Sheet>
+      <WhoCanVisit
+        open={!!asking}
+        onClose={() => setAsking(undefined)}
+        onPick={(userId) => asking && assign.mutate({ personId: asking, userId })}
+      />
     </Screen>
   )
 }

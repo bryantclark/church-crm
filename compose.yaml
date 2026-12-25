@@ -3,7 +3,7 @@ name: church-cards
 services:
   app:
     image: ghcr.io/bryantclark/church-crm
-    build: .
+    build: { context: ., args: { EXPO_PUBLIC_MAP_STYLE: } }
     restart: unless-stopped
     depends_on:
       update: { condition: service_completed_successfully }

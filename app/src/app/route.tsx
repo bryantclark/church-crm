@@ -47,7 +47,6 @@ function Plan({
   return (
     <MapStage
       title="Visit route"
-      back
       map={{
         label: 'Route to each stop',
         path: [...(start ? [start] : []), ...stops],

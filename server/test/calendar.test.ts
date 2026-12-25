@@ -4,17 +4,20 @@ import type { Call } from '../src/api.ts'
 import { app, at, days, makeChurch } from './helpers.ts'
 
 let pastor: Call
-let me: string
+let worker: Call
+let ids: { pastor: string; visitation: string }
 beforeAll(async () => {
   const church = await makeChurch()
   pastor = church.as.pastor
-  me = church.ids.pastor
+  worker = church.as.visitation
+  ids = church.ids
 })
 afterEach(() => vi.unstubAllGlobals())
 
-const book = async (name: string, startsAt: string) => {
+const book = async (name: string, startsAt: string, userId = ids.pastor) => {
   const { id } = await pastor('savePerson', { name, address: at('7 Feed St') })
-  await pastor('assignVisit', { personId: id, userId: me, startsAt })
+  await pastor('assignVisit', { personId: id, userId, startsAt })
+  return id
 }
 
 test('the private feed', async () => {
@@ -48,19 +51,24 @@ function fakeGoogle() {
   return { titles: () => [...events.values()].map(({ summary }) => summary), break: () => (working = false) }
 }
 
-/** Google sends the user back here after they agree. */
-const finish = (state: string) => app.request(`/calendar/google?${new URLSearchParams({ code: 'code', state })}`)
+/** Agrees on Google's page, and returns what Google sends back to the app. */
+async function agree(call: Call, inApp = false) {
+  const { googleUrl } = await call('getCalendar', { inApp })
+  const state = new URL(googleUrl ?? '').searchParams.get('state') ?? ''
+  const response = await app.request(`/calendar/google?${new URLSearchParams({ code: 'code', state })}`)
+  const back = new URL(response.headers.get('location') ?? '', 'https://cards.example.com')
+  return { back, code: back.searchParams.get('code') ?? '', state: back.searchParams.get('state') ?? '' }
+}
 
 test('Google Calendar follows the visits in the app', async () => {
   const google = fakeGoogle()
   await book('Gail', days(2))
-  const { googleUrl } = await pastor('getCalendar')
-  const state = new URL(googleUrl ?? '').searchParams.get('state') ?? ''
-
-  expect((await finish(`${state}x`)).status).toBe(403)
-  expect((await finish(state)).headers.get('location')).toBe('/settings')
+  const { back, code, state } = await agree(pastor)
+  expect(back.pathname).toBe('/settings')
+  await expect(pastor('connectGoogle', { code, state: `${state}x` })).rejects.toThrow('403')
+  await pastor('connectGoogle', { code, state })
   expect(await pastor('getCalendar')).toMatchObject({ google: true })
-  expect(google.titles()).toEqual(expect.arrayContaining(['Visit Gail']))
+  await expect.poll(google.titles).toContain('Visit Gail')
   expect(google.titles()).not.toContain('A visit that was cancelled')
 
   await book('Hugh', days(3))
@@ -68,6 +76,31 @@ test('Google Calendar follows the visits in the app', async () => {
   const gail = (await pastor('listVisits')).find(({ name }) => name === 'Gail')
   await pastor('completeVisit', { id: gail?.id ?? '' })
   await expect.poll(google.titles).not.toContain('Visit Gail')
+})
+
+test("a pastor's changes reach the calendar of whoever is visiting", async () => {
+  const google = fakeGoogle()
+  const { code, state } = await agree(worker)
+  await expect(pastor('connectGoogle', { code, state })).rejects.toThrow('Someone else asked for this')
+  await worker('connectGoogle', { code, state })
+  await book('Jo', days(2), ids.visitation)
+  await expect.poll(google.titles).toEqual(['Visit Jo'])
+  const visit = (await worker('listVisits')).find(({ name }) => name === 'Jo')
+  await pastor('cancelVisit', { id: visit?.id ?? '' })
+  await expect.poll(google.titles).toEqual([])
+  const kim = await book('Kim', days(2), ids.visitation)
+  await expect.poll(google.titles).toEqual(['Visit Kim'])
+  await pastor('deletePerson', { id: kim })
+  await expect.poll(google.titles).toEqual([])
+})
+
+test('the phone app is opened again after Google', async () => {
+  expect((await agree(worker, true)).back.href).toMatch(/^churchcards:\/\/settings\?code=code&state=/)
+})
+
+test('choosing not to connect Google goes back to the settings', async () => {
+  const response = await app.request('/calendar/google?error=access_denied&state=x')
+  expect(response.headers.get('location')).toBe('/settings')
 })
 
 test('a visit is still saved when Google is down', async () => {

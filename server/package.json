@@ -7,8 +7,6 @@
     "./api": "./src/api.ts"
   },
   "scripts": {
-    "dev": "node --watch --env-file-if-exists=.env src/index.ts",
-    "start": "node src/index.ts",
     "test": "vitest run",
     "check": "tsc --noEmit"
   },
