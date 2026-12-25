@@ -1,0 +1,34 @@
+{
+  "expo": {
+    "name": "Church Cards",
+    "slug": "church-cards",
+    "version": "1.0.0",
+    "scheme": "churchcards",
+    "orientation": "default",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "bundleIdentifier": "org.churchcards.app",
+      "supportsTablet": true,
+      "infoPlist": { "UIBackgroundModes": ["location"], "ITSAppUsesNonExemptEncryption": false }
+    },
+    "android": { "package": "org.churchcards.app" },
+    "web": { "output": "single", "bundler": "metro" },
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      "expo-secure-store",
+      "expo-sqlite",
+      "expo-sharing",
+      "@react-native-community/datetimepicker",
+      "@maplibre/maplibre-react-native",
+      ["expo-splash-screen", { "backgroundColor": "#eaf2fb" }],
+      ["expo-location", {
+        "locationWhenInUsePermission": "During an outing, your location marks each house you visit. Your path is never saved.",
+        "locationAlwaysAndWhenInUsePermission": false,
+        "locationAlwaysPermission": false,
+        "isAndroidForegroundServiceEnabled": true
+      }]
+    ],
+    "experiments": { "typedRoutes": true }
+  }
+}

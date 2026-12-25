@@ -28,12 +28,17 @@ app.on(['GET', 'POST'], ['/api/auth/*', '/.well-known/*'], (c) => auth.handler(c
 
 app.post('/api/:action', async (c) => {
   const name = c.req.param('action')
-  if (!Object.hasOwn(actions, name)) return c.json({ error: 'No such action.' }, 404)
+  const found = Object.hasOwn(actions, name) && actions[name as keyof typeof actions]
+  if (!found || !('run' in found)) return c.json({ error: 'No such action.' }, 404)
   // Only the token header counts. Ignoring cookies means another website cannot act as the user.
   const session = await auth.api.getSession({ headers: new Headers({ authorization: c.req.header('authorization') ?? '' }) })
   if (!session) return c.json({ error: 'Please sign in.' }, 401)
-  const { input, run, after } = actions[name as keyof typeof actions] as Action
-  const who = { user: session.user.id, church: z.uuid().safeParse(c.req.header('x-church')).data }
+  const { input, run, after } = found as Action
+  const who = {
+    user: session.user.id,
+    church: z.uuid().safeParse(c.req.header('x-church')).data,
+    viewAs: actions.role.safeParse(c.req.header('x-view-as')).data,
+  }
   const body = await c.req.text()
   const result = await as(who, (sql) => run(sql, input.parse(body ? JSON.parse(body) : undefined), who))
   after?.(who).catch((error) => console.error(`${name}: ${error.message}`))

@@ -1,0 +1,23 @@
+import type { Sample } from './track'
+
+/** Follows the location while the page is open. A website cannot do this with the screen off, so it keeps the screen on. */
+export function follow(onSample: (sample: Sample) => void): Promise<() => void> {
+  return new Promise((resolve, reject) => {
+    let lock: WakeLockSentinel | undefined
+    const stayAwake = () => {
+      if (document.visibilityState === 'visible') navigator.wakeLock?.request('screen').then((got) => { lock = got }, () => {})
+    }
+    stayAwake()
+    document.addEventListener('visibilitychange', stayAwake)
+    const watch = navigator.geolocation.watchPosition(
+      ({ coords, timestamp }) => onSample({ lon: coords.longitude, lat: coords.latitude, accuracy: coords.accuracy, at: timestamp }),
+      ({ code }) => { if (code === 1) reject(new Error('Allow location for this website, or mark houses by tapping them.')) },
+      { enableHighAccuracy: true, maximumAge: 1000 },
+    )
+    resolve(() => {
+      navigator.geolocation.clearWatch(watch)
+      document.removeEventListener('visibilitychange', stayAwake)
+      void lock?.release()
+    })
+  })
+}

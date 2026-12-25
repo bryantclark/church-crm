@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { action, one } from '../action.ts'
 
-const role = z.enum(['pastor', 'admin', 'visitation', 'attendance', 'outreach'])
+export const role = z.enum(['pastor', 'admin', 'visitation', 'attendance', 'outreach'])
 export type Role = z.infer<typeof role>
 
 export const churches = action(z.void(), (sql) => sql<{ id: string; name: string; roles: Role[] }[]>`

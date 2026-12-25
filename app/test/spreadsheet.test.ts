@@ -1,0 +1,34 @@
+import { expect, test } from 'vitest'
+import { guessTargets, readSheet, toPeople, toSheet } from '../src/lib/spreadsheet.ts'
+
+const fields = [
+  { id: 'p', name: 'Phone', type: 'phone' as const, options: [] },
+  { id: 'b', name: 'Birthday', type: 'date' as const, options: [] },
+  { id: 't', name: 'Best time to visit', type: 'choice' as const, options: ['Mornings', 'Evenings'] },
+]
+const sheet = `\uFEFFFirst Name,Last Name,Cell phone,Street Address,City,State,Zip,Birthday,Best time to visit
+Mabel,Stroud,555-0126,"424 Birch St, Rear",Dayton,oh,45402-1234,12/2/1950,evenings
+Bo,,,,,,,not a date,
+,,555-0000,,,,,,
+Cy,Lee,,9 Elm St,Dayton,,,,`
+
+test('reads a messy spreadsheet', () => {
+  const { columns, rows } = readSheet(sheet)
+  const targets = guessTargets(columns, fields)
+  expect(targets).toEqual(['first', 'last', 'p', 'address', 'city', 'state', 'zip', 'b', 't'])
+  const { people, problems } = toPeople(rows, targets, fields)
+  expect(people).toEqual([
+    { name: 'Mabel Stroud', status: 'member', answers: { p: '555-0126', b: '1950-12-02', t: 'Evenings' }, address: { address: '424 Birch St, Rear', unit: '', city: 'Dayton', state: 'OH', zip: '45402' } },
+    { name: 'Bo', status: 'member', answers: {} },
+    { name: 'Cy Lee', status: 'member', answers: {} },
+  ])
+  expect(problems).toEqual({ noName: 1, badAddress: 1, badAnswer: 1 })
+})
+
+test('writes a spreadsheet that cannot run formulas', () => {
+  const text = toSheet({
+    person: [{ id: 1, name: '=HYPERLINK("x")', status: 'member' }], house: [{ id: 2, address: '1 Elm St', unit: '', city: 'Dayton', state: 'OH', zip: '45402' }],
+    residence: [{ person_id: 1, house_id: 2 }], field: [{ id: 3, name: 'Phone', applies_to: 'person' }], field_value: [{ person_id: 1, field_id: 3, value: '555' }],
+  })
+  expect(text).toContain(`"'=HYPERLINK(""x"")",member,1 Elm St,,Dayton,OH,45402,555`)
+})

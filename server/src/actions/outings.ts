@@ -40,7 +40,7 @@ export type OutingHouse = Point & {
 }
 
 /** Everything a phone needs to run the outing without a signal. */
-export const getOuting = action(z.object({ id: z.uuid() }), async (sql, { id }) => {
+export const getOuting = action(z.object({ id: z.uuid() }), async (sql, { id }, who) => {
   const outing = one(await sql<Pick<Outing, 'id' | 'name' | 'startsAt' | 'endsAt' | 'formId'>[]>`
     select id, name, starts_at, ends_at, form_id from outing where id = ${id}`)
   return {
@@ -52,14 +52,16 @@ export const getOuting = action(z.object({ id: z.uuid() }), async (sql, { id }) 
       where x.form_id = ${outing.formId} and not f.archived order by x.position`,
     defaults: await answers(sql, 'outing', id),
     visits: await sql<UploadedVisit[]>`
-      select v.id, v.house_id, v.visited_at, v.result, v.user_id,
+      select v.id, v.house_id, v.visited_at, v.result, v.user_id = ${who.user} as mine,
         coalesce((select json_object_agg(field_id, value) from field_value where visit_id = v.id), '{}') as answers
       from visit v where v.outing_id = ${id} order by v.visited_at desc`,
   }
 })
 
 export type UploadedVisit = {
-  id: string; houseId: string; visitedAt: Date; result: VisitResult | null; userId: string | null
+  id: string; houseId: string; visitedAt: Date; result: VisitResult | null
+  /** Only the volunteer who made a visit can change it. */
+  mine: boolean
   answers: Record<string, Answer['value']>
 }
 

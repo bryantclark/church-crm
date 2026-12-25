@@ -320,10 +320,12 @@ create index on suggestion (person_id);
 -- Permission helpers -----------------------------------------------------------------------------
 -- Security definer lets these read the tables they check without triggering RLS again.
 
+-- A pastor can set app.view_as to see exactly what another role sees.
 create function my_roles() returns staff_role[]
   language sql stable security definer set search_path = public, pg_temp as $$
-  select coalesce(array_agg(role), '{}') from membership
-  where user_id = me() and church_id = current_church()
+  select case when 'pastor' = any (roles) and view_as is not null then array[view_as::staff_role] else roles end
+  from (select coalesce(array_agg(role), '{}') as roles, nullif(current_setting('app.view_as', true), '') as view_as
+        from membership where user_id = me() and church_id = current_church()) mine
 $$;
 
 create function has_role(variadic roles staff_role[]) returns boolean

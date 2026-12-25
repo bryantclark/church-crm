@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { action, one } from '../action.ts'
 import type { Sql } from '../db.ts'
+import type { Point } from '../route.ts'
 import { answers, saveAnswers, type Answer } from './answers.ts'
 import type { Status } from './people.ts'
 
@@ -27,9 +28,9 @@ export async function saveHouse(sql: Sql, house: z.infer<typeof addressInput>) {
 }
 
 export const searchAddresses = action(z.object({ text: z.string().trim().min(3) }), (sql, { text }) => sql<
-  z.infer<typeof addressInput>[]
+  (z.infer<typeof addressInput> & Point)[]
 >`
-  select address, unit, city, state, zip from address_point
+  select address, unit, city, state, zip, st_x(location::geometry) as lon, st_y(location::geometry) as lat from address_point
   where lower(address) like lower(${text.replace(/[\\%_]/g, '\\$&')}) || '%' order by address, unit limit 8`)
 
 export type House = {

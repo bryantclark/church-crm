@@ -132,6 +132,18 @@ test('real addresses fill in map points and outing areas', async () => {
   await expect(outreach('housesInside', { outline })).rejects.toThrow('403')
 })
 
+test('a pastor can view as another role, and nobody else can', async () => {
+  const { id } = await it.as.pastor('savePerson', { name: 'Seen By Pastor' })
+  const as = (viewAs: string) => caller(it.pastor.token, it.church, viewAs)
+  expect(await as('attendance')('listPeople')).toEqual([])
+  await expect(as('visitation')('getPerson', { id })).rejects.toThrow('403')
+  await expect(as('admin')('exportAll')).rejects.toThrow('403')
+  const { token } = await signIn('outsider@example.com')
+  await it.as.pastor('setStaff', { email: 'outsider@example.com', name: 'O', roles: ['outreach'] })
+  expect(await caller(token, it.church, 'pastor')('listPeople')).toEqual([])
+  expect((await post('/api/saveHouse', {}, { authorization: `Bearer ${token}` })).status).toBe(404)
+})
+
 test('import, export and the log', async () => {
   const { pastor } = it.as
   const email = (await pastor('listFields')).find((f: any) => f.name === 'Email').id

@@ -35,8 +35,8 @@ export async function signIn(email: string) {
 }
 
 /** Calls an action. Throws `403: message` and so on when it is refused. */
-export const caller = (token: string, church?: string) => async (action: string, input?: unknown): Promise<any> => {
-  const response = await post(`/api/${action}`, input, { authorization: `Bearer ${token}`, ...(church && { 'x-church': church }) })
+export const caller = (token: string, church?: string, viewAs?: string) => async (action: string, input?: unknown): Promise<any> => {
+  const response = await post(`/api/${action}`, input, { authorization: `Bearer ${token}`, ...(church && { 'x-church': church }), ...(viewAs && { 'x-view-as': viewAs }) })
   const body = await response.json()
   if (!response.ok) throw new Error(`${response.status}: ${body.error}`)
   return body

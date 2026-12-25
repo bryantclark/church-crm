@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { action } from '../action.ts'
 
 export type Suggestion = {
-  batchId: string; action: 'visit' | 'route' | 'meet'; reason: string; createdAt: Date
+  batchId: string; action: 'look' | 'visit' | 'route' | 'meet'; reason: string; createdAt: Date
   people: { id: string; personId: string; name: string | null; address: string | null }[]
 }
 
