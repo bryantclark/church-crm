@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { action, one } from '../action.ts'
+import { env } from '../env.ts'
 
 export const role = z.enum(['pastor', 'admin', 'visitation', 'attendance', 'outreach'])
 export type Role = z.infer<typeof role>
@@ -10,9 +11,18 @@ export const churches = action(
   select id, name, roles::text[], assistants from my_churches()`,
 )
 
+const isForOne = env.CHURCHES === 'one'
+
+/** Whether this server takes another church. */
+export const canCreateChurch = action(z.void(), async (sql) => {
+  if (!isForOne) return true
+  return !one(await sql<{ found: boolean }[]>`select any_church() as found`).found
+})
+
 export const createChurch = action(
   z.object({ name: z.string().trim().min(1), pastor: z.string().trim().min(1) }),
-  async (sql, { name, pastor }) => one(await sql<{ id: string }[]>`select create_church(${name}, ${pastor}) as id`),
+  async (sql, { name, pastor }) =>
+    one(await sql<{ id: string }[]>`select create_church(${name}, ${pastor}, ${isForOne}) as id`),
 )
 
 export const getChurch = action(z.void(), async (sql) =>

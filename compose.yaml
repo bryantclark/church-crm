@@ -6,8 +6,9 @@ services:
     build: .
     restart: unless-stopped
     depends_on:
-      db: { condition: service_healthy }
+      update: { condition: service_completed_successfully }
     environment:
+      CHURCHES: ${CHURCHES:-one}
       URL: https://${DOMAIN}
       SECRET: ${SECRET}
       DATABASE_APP: postgres://app:${APP_PASSWORD}@db/church_cards
@@ -35,6 +36,15 @@ services:
       test: psql -h localhost -U app -d church_cards -c 'select 1'
       interval: 5s
       retries: 30
+
+  # Brings the database up to date before the app starts, saving a copy first if anything will change.
+  update:
+    image: postgis/postgis:16-3.5
+    depends_on:
+      db: { condition: service_healthy }
+    environment: { PGHOST: db, PGUSER: postgres, PGPASSWORD: "${POSTGRES_PASSWORD}", BACKUPS: /backups }
+    volumes: [./db:/db:ro, ./backups:/backups]
+    command: /db/update.sh
 
   # Gets and renews the HTTPS certificate by itself.
   web:

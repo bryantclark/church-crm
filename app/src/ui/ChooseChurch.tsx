@@ -13,6 +13,7 @@ import { T } from './text'
 /** Shown until someone picks a church. With only one, it is picked for them. */
 export function ChooseChurch({ error }: { error: Error | null }) {
   const { data: churches = [] } = useAction('churches')
+  const { data: canCreate } = useAction('canCreateChurch')
   const [adding, setAdding] = useState(false)
   const [name, setName] = useState('')
   const [pastor, setPastor] = useState('')
@@ -64,7 +65,7 @@ export function ChooseChurch({ error }: { error: Error | null }) {
           </T>
         </Panel>
       )}
-      <Button title="Set up a new church" onPress={() => setAdding(true)} />
+      {canCreate && <Button title="Set up a new church" onPress={() => setAdding(true)} />}
       <Link title="Sign out" onPress={() => void signOut()} />
     </Centered>
   )

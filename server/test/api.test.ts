@@ -121,6 +121,7 @@ const rules: { [K in ActionName]: Rule<K> } = {
   importPeople: { input: () => ({ rows: [{ name: 'Zed' }] }), allowed: ['pastor', 'admin'] },
   exportAll: { allowed: ['pastor'] },
   listLog: { sees: { pastor: expect.any(Number) } },
+  canCreateChurch: {},
   createChurch: { input: () => ({ name: 'Another', pastor: 'Someone' }) },
   addVisitor: {
     input: () => ({ gatheringId: gathering, personId: randomUUID(), name: 'New' }),

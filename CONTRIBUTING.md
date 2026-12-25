@@ -23,7 +23,8 @@ Only @bryantclark merges, and changes go in as one commit each.
 ## Rules for the code
 
 - **Clean and concise.** Prefer less code, and match what is around it.
-- **The database decides who sees what.** A change to who can see or edit something belongs in `db/schema.sql`, with a test in `db/test.sql`.
+- **The database decides who sees what.** A change to who can see or edit something belongs in the database, with a test in `db/test.sql`.
+- **Never edit `db/schema.sql`.** Churches already run on it. Add a file to `db/updates` instead, as [its guide](db/updates/README.md) explains.
 - **Assistants never receive anything that identifies a person.** That includes names, addresses, phone numbers, notes and answers. Test anything new that an assistant can use in `server/test/mcp.test.ts`.
 - **Fixing a bug?** Add a test that fails without your fix.
 - **Plain words on screen.** Write for a volunteer who has never seen the app.

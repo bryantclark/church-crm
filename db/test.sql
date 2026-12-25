@@ -184,6 +184,7 @@ select login(7, 1);
 select eq('naming another church shows nothing', count(*), 0::bigint) from person;
 select login(8);
 select eq('no role sees nothing', (select count(*) from person) + (select count(*) from field) + (select count(*) from church), 0::bigint);
+select denied('a server for one church takes no second', $$select create_church('Second', 'Pat', true)$$);
 select create_church('New', 'Pat') as new_church \gset
 select set_config('app.church_id', :'new_church', true);
 select eq('new church gets default fields', count(*), 11::bigint) from field;

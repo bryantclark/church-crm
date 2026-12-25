@@ -481,11 +481,18 @@ create policy own on suggestion using (user_id = me() and (select has_role('past
 
 -- App functions ----------------------------------------------------------------------------------
 
--- Creates a church with the caller as pastor and a starter set of fields.
-create function create_church(name text, pastor text) returns uuid
+create function any_church() returns boolean language sql stable security definer set search_path = public, pg_temp
+  as $$ select exists (select from church) $$;
+
+-- Creates a church with the caller as pastor and a starter set of fields. With `is_only`, the server takes no other.
+create function create_church(name text, pastor text, is_only boolean default false) returns uuid
   language plpgsql security definer set search_path = public, pg_temp as $$
 declare church uuid; survey uuid;
 begin
+  if is_only then
+    lock table church in share row exclusive mode;
+    if any_church() then raise 'This server already has its church. Ask the pastor to add you.'; end if;
+  end if;
   insert into church (name) values (create_church.name) returning id into church;
   insert into membership values (church, me(), 'pastor');
   update app_user u set name = pastor where u.id = me();
