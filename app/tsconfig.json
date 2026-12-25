@@ -1,10 +1,5 @@
 {
-  "extends": "expo/tsconfig.base",
-  "compilerOptions": {
-    "strict": true,
-    "noUncheckedIndexedAccess": true,
-    "allowImportingTsExtensions": true,
-    "types": ["node", "expo/types"]
-  },
+  "extends": ["expo/tsconfig.base", "../tsconfig.base.json"],
+  "compilerOptions": { "allowJs": false, "types": ["node", "expo/types"] },
   "include": ["src", "test", ".expo/types/**/*.ts", "expo-env.d.ts"]
 }

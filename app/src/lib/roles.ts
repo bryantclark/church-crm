@@ -16,6 +16,7 @@ import {
   Users,
 } from 'lucide-react-native'
 import { useAction } from './api'
+import { keysOf } from './format'
 import { useSession } from './session'
 
 export const roleNames: Record<Role, string> = {
@@ -125,6 +126,12 @@ export const pages = {
 export type PageName = keyof typeof pages
 export const more = { path: '/more', title: 'More', icon: LayoutGrid } as const
 
+type Staff = { roles: Role[] }
+/** Who can be asked to visit someone. */
+export const canVisit = ({ roles }: Staff) => roles.some((role) => role !== 'attendance' && role !== 'outreach')
+/** Who can join an outing. */
+export const canWalk = ({ roles }: Staff) => roles.some((role) => role !== 'attendance' && role !== 'visitation')
+
 /** The church in use, and what this person may open there. */
 export function useMe() {
   const { church: chosen, viewAs } = useSession()
@@ -133,7 +140,7 @@ export function useMe() {
   const actual = church?.roles ?? []
   const roles = viewAs && actual.includes('pastor') ? [viewAs] : actual
   const has = (...any: Role[]) => any.some((role) => roles.includes(role))
-  const allowed = (Object.keys(pages) as PageName[]).filter((page) => has(...pages[page].for))
+  const allowed = keysOf(pages).filter((page) => has(...pages[page].for))
   return {
     churches,
     isPending,

@@ -1,7 +1,7 @@
 import { z } from 'zod'
-import { action, one } from '../action.ts'
+import { action, one, moment } from '../action.ts'
 import { point, type Point } from '../route.ts'
-import { answers, answersInput, saveAnswers, type Answer } from './answers.ts'
+import { answers, answersInput, saveAnswers, type AnswerValue } from './answers.ts'
 import type { Field } from './fields.ts'
 import { addressInput, visitResult, type VisitResult } from './houses.ts'
 
@@ -86,15 +86,15 @@ export type UploadedVisit = {
   result: VisitResult | null
   /** Only the volunteer who made a visit can change it. */
   mine: boolean
-  answers: Record<string, Answer['value']>
+  answers: Record<string, AnswerValue>
 }
 
 export const saveOuting = action(
   z.object({
     id: z.uuid().optional(),
     name: z.string().trim().min(1),
-    startsAt: z.coerce.date(),
-    endsAt: z.coerce.date(),
+    startsAt: moment,
+    endsAt: moment,
     formId: z.uuid().nullable(),
     volunteerIds: z.array(z.uuid()),
     houseIds: z.array(z.uuid()).max(2000),
@@ -149,7 +149,7 @@ export const uploadVisits = action(
         z.object({
           id: z.uuid(),
           houseId: z.uuid(),
-          visitedAt: z.coerce.date(),
+          visitedAt: moment,
           result: visitResult.nullable(),
           answers: answersInput,
         }),

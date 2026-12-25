@@ -6,6 +6,7 @@ import { QueryClientProvider } from '@tanstack/react-query'
 import { useFonts } from 'expo-font'
 import { DefaultTheme, Stack, ThemeProvider } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
+import { Platform } from 'react-native'
 import { queries } from '../lib/api'
 import { useMe } from '../lib/roles'
 import { useSession } from '../lib/session'
@@ -65,7 +66,7 @@ function Pages() {
 
 function SignedIn({ children }: { children: React.ReactNode }) {
   const { church, isPending, error } = useMe()
-  const connecting = typeof window !== 'undefined' && window.location?.pathname === '/connect'
+  const connecting = Platform.OS === 'web' && window.location.pathname === '/connect'
   if (connecting) return children
   if (isPending) return <Backdrop>{null}</Backdrop>
   return church ? <Shell>{children}</Shell> : <ChooseChurch error={error} />

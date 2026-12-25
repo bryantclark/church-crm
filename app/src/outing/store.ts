@@ -1,27 +1,19 @@
-import type { VisitResult } from '@church-cards/server/actions'
-import { useSyncExternalStore } from 'react'
 import { ApiError, call, type Output } from '../lib/api'
+import { observable } from '../lib/observable'
 import { getSession, onSession } from '../lib/session'
 import { storage } from '../lib/storage'
 import { uuid } from '../lib/uuid'
 
-type Outing = Output<'getOuting'>
+export type Outing = Output<'getOuting'>
 export type House = Outing['houses'][number]
-export type Visit = {
-  id: string
-  houseId: string
-  visitedAt: string
-  result: VisitResult | null
-  answers: Record<string, unknown>
-  mine: boolean
-  sent: boolean
-  removed?: boolean
-}
+export type Visit = Outing['visits'][number] & { sent: boolean; removed?: boolean }
+
 type State = {
   /** Kept on the phone only while the outing runs. */
   outing: Outing | null
   /** The outing being walked. Empty when only looking back at a finished one, which is never saved here. */
   outingId: string | null
+  /** Newest first. */
   visits: Visit[]
   /** Whose visits these are, so they are never sent as someone else's. */
   email: string | null
@@ -39,177 +31,195 @@ const empty: State = {
   offline: false,
   problem: null,
 }
-const saved = storage.get('outing')
-let state: State = saved ? { ...empty, ...JSON.parse(saved) } : empty
-const listeners = new Set<() => void>()
 
-function update(changes: Partial<State>) {
-  state = { ...state, ...changes }
-  const { outing, outingId, visits, email, church } = state
-  storage.set('outing', outingId ? JSON.stringify({ outing, outingId, visits, email, church }) : null)
-  listeners.forEach((listener) => listener())
+const {
+  get: outingState,
+  set: update,
+  use: useOuting,
+} = observable(storage, 'outing', empty, ({ outing, outingId, visits, email, church }) =>
+  outingId ? { outing, outingId, visits, email, church } : null,
+)
+export { outingState, useOuting }
+
+const isOver = ({ endsAt }: Outing) => Date.parse(endsAt) < Date.now()
+const unsent = (visits: Visit[]) => visits.filter(({ sent }) => !sent)
+export const useUnsent = () => unsent(useOuting().visits).length
+export const visitAt = (visits: Visit[], houseId: string) =>
+  visits.find((visit) => visit.houseId === houseId && !visit.removed)
+
+export type HouseState = 'barred' | 'open' | 'skip' | 'visited'
+
+/** Whether to knock at a house, for the map and the tracker. */
+export function stateOf(house: House, visits: Visit[]): HouseState {
+  const visit = visitAt(visits, house.id)
+  if (house.doNotVisit || visit?.result === 'do_not_return') return 'barred'
+  if (visit || house.visited) return 'visited'
+  return house.skip ? 'skip' : 'open'
 }
-
-export const outingState = () => state
-export const useOuting = () =>
-  useSyncExternalStore((listener) => {
-    listeners.add(listener)
-    return () => listeners.delete(listener)
-  }, outingState)
-
-const isOver = (outing: Outing) => Date.parse(outing.endsAt) < Date.now()
-/** Oldest first. */
-const waiting = () => state.visits.filter(({ sent }) => !sent).reverse()
-export const useUnsent = () => useOuting().visits.filter(({ sent }) => !sent).length
 
 /** Signing out or changing church erases the outing. A sign-in that ran out does not, so nothing is lost. */
 function eraseIfNotMine() {
-  const { email, church } = getSession()
-  if (state !== empty && (email !== state.email || (church && church !== state.church))) update(empty)
+  const mine = getSession()
+  const { outing, outingId, email, church } = outingState()
+  if (!outing && !outingId) return
+  if (mine.email !== email || (mine.church && mine.church !== church)) update(empty)
 }
 
 /** Downloads the outing, keeping any visits this phone has not sent yet. */
 export async function openOuting(id: string) {
-  const isOther = !!state.outingId && state.outingId !== id
+  const { outingId } = outingState()
+  const isOther = !!outingId && outingId !== id
   if (isOther) {
     await send()
-    if (waiting().length) throw new Error('Visits from your last outing are still waiting for a signal.')
+    if (unsent(outingState().visits).length) {
+      throw new Error('Visits from your last outing are still waiting for a signal.')
+    }
   }
   try {
-    const before = state.visits
+    const before = outingState().visits
     const outing = await call('getOuting', { id })
-    const unsent = isOther ? [] : waiting().reverse()
+    const { visits } = outingState()
+    const waiting = isOther ? [] : unsent(visits)
     const sent = outing.visits
-      .filter((visit) => !unsent.some((mine) => mine.id === visit.id))
+      .filter((visit) => !waiting.some((mine) => mine.id === visit.id))
       .map((visit) => ({ ...visit, sent: true }))
-    // A house marked during the download is newer than what came back.
-    const visits = !isOther && state.visits !== before ? state.visits : [...unsent, ...sent]
     const { email, church } = getSession()
     update({
       outing,
-      outingId: isOver(outing) && !unsent.length ? null : id,
-      visits,
+      outingId: isOver(outing) && !waiting.length ? null : id,
+      // A house marked during the download is newer than what came back.
+      visits: !isOther && visits !== before ? visits : [...waiting, ...sent],
       email,
       church,
       offline: false,
       problem: null,
     })
   } catch (error) {
-    if (error instanceof ApiError || state.outingId !== id) throw error
+    if (error instanceof ApiError || outingState().outingId !== id) throw error
     update({ offline: true })
   }
 }
 
 /** Marks a house as visited, with what is handed out at every house. Does nothing when it already is, or should be skipped. */
 export function mark(house: House) {
-  if (house.doNotVisit || house.skip || visitAt(house.id) || !state.outing) return
+  const { outing, visits } = outingState()
+  if (house.doNotVisit || house.skip || visitAt(visits, house.id) || !outing) return
   const answers = Object.fromEntries(
-    state.outing.defaults.filter(({ value }) => value !== null).map(({ id, value }) => [id, value]),
+    outing.defaults.filter(({ value }) => value !== null).map(({ id, value }) => [id, value]),
   )
+  const visitedAt = new Date().toISOString()
   update({
-    visits: [
-      {
-        id: uuid(),
-        houseId: house.id,
-        visitedAt: new Date().toISOString(),
-        result: null,
-        answers,
-        mine: true,
-        sent: false,
-      },
-      ...state.visits,
-    ],
+    visits: [{ id: uuid(), houseId: house.id, visitedAt, result: null, answers, mine: true, sent: false }, ...visits],
   })
   void send()
 }
 
-export const visitAt = (houseId: string) => state.visits.find((visit) => visit.houseId === houseId && !visit.removed)
-
-export function change(id: string, changes: Partial<Pick<Visit, 'houseId' | 'result' | 'answers' | 'removed'>>) {
-  const before = state.visits.find((visit) => visit.id === id)!
-  const after = { ...before, ...changes, sent: false }
-  const undone =
-    before.result === 'do_not_return' &&
-    (after.result !== before.result || after.houseId !== before.houseId || after.removed)
+export function change(visit: Visit, changes: Partial<Pick<Visit, 'answers' | 'houseId' | 'removed' | 'result'>>) {
+  const { outing, visits } = outingState()
+  const after = { ...visit, ...changes, sent: false }
+  const isAllowedAgain =
+    visit.result === 'do_not_return' &&
+    (after.result !== visit.result || after.houseId !== visit.houseId || after.removed)
   update({
-    visits: state.visits.map((visit) => (visit === before ? after : visit)),
-    outing:
-      undone && state.outing
-        ? {
-            ...state.outing,
-            houses: state.outing.houses.map((house) =>
-              house.id === before.houseId ? { ...house, doNotVisit: false } : house,
-            ),
-          }
-        : state.outing,
+    visits: visits.map((one) => (one.id === visit.id ? after : one)),
+    ...(isAllowedAgain && outing && { outing: allow(outing, visit.houseId) }),
   })
   void send()
 }
+
+const allow = (outing: Outing, houseId: string): Outing => ({
+  ...outing,
+  houses: outing.houses.map((house) => (house.id === houseId ? { ...house, doNotVisit: false } : house)),
+})
 
 /** Gives up on visits the server refuses, such as after someone was taken off the outing. */
-export const discard = () =>
-  update(state.outing ? { visits: state.visits.filter(({ sent }) => sent), problem: null } : empty)
+export function discard() {
+  const { outing, visits } = outingState()
+  update(outing ? { visits: visits.filter(({ sent }) => sent), problem: null } : empty)
+}
 
 let sending: Promise<void> | null = null
 
 /** Sends whatever is waiting. Safe to call at any time, and safe to repeat after a lost connection. */
 export const send = () =>
-  (sending ??= sendNow().finally(() => {
+  (sending ??= sendAll().finally(() => {
     sending = null
   }))
 
-async function sendNow() {
-  const { outingId } = state
+async function sendAll() {
+  const { outingId, church } = outingState()
+  const session = getSession()
+  if (!outingId || !session.token || session.church !== church) return
   const refused = new Set<Visit>()
   let problem: string | null = null
   let size = 200
-  const { church, token } = getSession()
-  if (!token || church !== state.church) return
-  while (outingId && state.outingId === outingId) {
-    // Removals go first, so a house can be marked again.
-    const batch = waiting()
-      .filter((visit) => !refused.has(visit))
-      .sort((a, b) => Number(!!b.removed) - Number(!!a.removed))
-      .slice(0, size)
+  for (;;) {
+    const batch = nextBatch(refused, size)
     if (!batch.length) break
     try {
-      for (const { id, removed } of batch) if (removed) await call('removeVisit', { id })
-      const visits = batch.filter(({ removed }) => !removed).map(({ sent, removed, mine, ...visit }) => visit)
-      if (visits.length) await call('uploadVisits', { outingId, visits: visits as never })
+      await sendBatch(outingId, batch)
     } catch (error) {
-      if (!(error instanceof ApiError)) return update({ offline: true })
+      if (!(error instanceof ApiError)) {
+        update({ offline: true })
+        return
+      }
       // Being signed out or a server fault can clear up, so everything stays on the phone.
-      if (error.status === 401 || error.status >= 500) return update({ offline: false, problem: error.message })
+      if (error.status === 401 || error.status >= 500) {
+        update({ offline: false, problem: error.message })
+        return
+      }
       // Something in the batch was refused. Send one at a time, so it does not hold up the rest.
-      if (batch.length === 1) {
-        refused.add(batch[0]!)
+      size = 1
+      const [visit, ...others] = batch
+      if (visit && !others.length) {
+        refused.add(visit)
         problem = error.message
       }
-      size = 1
-      continue
     }
-    // A visit changed while it was being sent is a new object, so it stays waiting for the next round.
-    update({
-      visits: state.visits
-        .filter((visit) => !(visit.removed && batch.includes(visit)))
-        .map((visit) => (batch.includes(visit) ? { ...visit, sent: true } : visit)),
-    })
+    if (outingState().outingId !== outingId) return
   }
-  if (!outingId || state.outingId !== outingId) return
-  update(!state.outing && !waiting().length ? empty : { offline: false, problem })
+  const { outing, visits } = outingState()
+  update(outing || unsent(visits).length ? { offline: false, problem } : empty)
+}
+
+/** Oldest first, with removals before the rest, so a house can be marked again. */
+function nextBatch(refused: Set<Visit>, size: number) {
+  const waiting = unsent(outingState().visits)
+    .filter((visit) => !refused.has(visit))
+    .toReversed()
+  return [...waiting.filter(({ removed }) => removed), ...waiting.filter(({ removed }) => !removed)].slice(0, size)
+}
+
+async function sendBatch(outingId: string, batch: Visit[]) {
+  for (const { id, removed } of batch) if (removed) await call('removeVisit', { id })
+  const visits = batch
+    .filter(({ removed }) => !removed)
+    .map(({ id, houseId, visitedAt, result, answers }) => ({ id, houseId, visitedAt, result, answers }))
+  if (visits.length) await call('uploadVisits', { outingId, visits })
+  // A visit changed while it was being sent is a new object, so it stays waiting for the next round.
+  update({
+    visits: outingState()
+      .visits.filter((visit) => !(visit.removed && batch.includes(visit)))
+      .map((visit) => (batch.includes(visit) ? { ...visit, sent: true } : visit)),
+  })
 }
 
 /** Erases the houses from this phone. Visits not sent yet stay until they are. */
 export async function finish() {
-  update({ outing: null, visits: state.visits.filter(({ sent }) => !sent) })
+  update({ outing: null, visits: unsent(outingState().visits) })
   await send()
 }
 
 /** Every half minute: send, erase once the outing is over, and see what other volunteers have done. */
-export async function refresh() {
-  if (state.outing && state.outingId && isOver(state.outing)) return finish()
+async function refresh() {
+  const { outing, outingId } = outingState()
+  if (outing && outingId && isOver(outing)) {
+    await finish()
+    return
+  }
   await send()
-  if (state.outing && !waiting().length) await openOuting(state.outing.id).catch(() => {})
+  const now = outingState()
+  if (now.outing && !unsent(now.visits).length) await openOuting(now.outing.id).catch(() => {})
 }
 
 onSession(eraseIfNotMine)

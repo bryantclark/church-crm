@@ -2,6 +2,7 @@ import { router } from 'expo-router'
 import { useAction } from '../lib/api'
 import { dayTime, plural, time } from '../lib/format'
 import { useMe } from '../lib/roles'
+import { useNow } from '../lib/useNow'
 import { discard, useOuting } from '../outing/store'
 import { Button, Grow, Item, Link, List, Notice, Problem, Row, Screen, Stack, T } from '../ui'
 
@@ -9,7 +10,7 @@ export default function Outings() {
   const { lead } = useMe()
   const { data: outings, error } = useAction('listOutings')
   const { outing, outingId, visits, problem } = useOuting()
-  const now = Date.now()
+  const now = useNow()
   const group = (title: string, keep: (startsAt: number, endsAt: number) => boolean) => {
     const items = (outings ?? []).filter(({ startsAt, endsAt }) => keep(Date.parse(startsAt), Date.parse(endsAt)))
     return (

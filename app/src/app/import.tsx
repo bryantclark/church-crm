@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useAction, useChange } from '../lib/api'
 import { pickText } from '../lib/files'
-import { plural } from '../lib/format'
+import { keysOf, plural } from '../lib/format'
 import { builtIn, guessTargets, readSheet, toPeople } from '../lib/spreadsheet'
 import { Button, Done, Notice, Panel, Problem, Screen, Select, T } from '../ui'
 
@@ -21,10 +21,16 @@ export default function Import() {
   }
   const { people, problems } = toPeople(sheet?.rows ?? [], targets, fields)
   const options = [
-    { value: null as string | null, name: 'Leave out' },
-    ...Object.entries(builtIn).map(([value, name]) => ({ value, name })),
+    { value: null, name: 'Leave out' },
+    ...keysOf(builtIn).map((value) => ({ value, name: builtIn[value] })),
     ...fields.map(({ id, name }) => ({ value: id, name })),
   ]
+
+  const [example] = sheet?.rows ?? []
+  const titleOf = (column: string, index: number) => {
+    const cell = example?.[index]
+    return `${column || `Column ${index + 1}`}${cell ? `, such as "${cell}"` : ''}`
+  }
 
   return (
     <Screen title="Import people" back width={640}>
@@ -47,13 +53,14 @@ export default function Import() {
           <Panel pad>
             <T as="h2">What is in each column?</T>
             {sheet.columns.map((column, index) => (
-              <Select
+              <Select<string | null>
+                // oxlint-disable-next-line react/no-array-index-key -- Two columns can share a heading.
                 key={index}
-                title={`${column || `Column ${index + 1}`}${sheet.rows[0]?.[index] ? `, such as "${sheet.rows[0][index]}"` : ''}`}
+                title={titleOf(column, index)}
                 options={options}
                 value={targets[index] ?? null}
                 onChange={(target) =>
-                  setTargets(targets.map((old, at) => (at === index ? target : old === target ? null : old)))
+                  setTargets(targets.map((old) => (old === target ? null : old)).with(index, target))
                 }
               />
             ))}

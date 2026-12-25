@@ -1,10 +1,10 @@
 import type { LayerSpecification } from '@maplibre/maplibre-gl-style-spec'
 import type { Feature, FeatureCollection, Geometry } from 'geojson'
 import type { StyleProp, ViewStyle } from 'react-native'
+import type { Point } from '../../lib/place'
 import { color } from '../theme'
 
-export type Point = { lon: number; lat: number }
-export type Dot = Point & {
+type Dot = Point & {
   id: string
   fill: string
   fg?: string
@@ -46,27 +46,29 @@ const point = (where: Point, properties?: object) => feature({ type: 'Point', co
 const line = (points: Point[]) => feature({ type: 'LineString', coordinates: points.map(at) })
 const collect = (...features: Feature[]): FeatureCollection => ({ type: 'FeatureCollection', features })
 
+function area(outline: Point[]) {
+  const [first, second, third] = outline
+  if (!first || !second) return []
+  return third ? [feature({ type: 'Polygon', coordinates: [[...outline, first].map(at)] })] : [line(outline)]
+}
+
 /** Everything drawn on the map, as one data set per source. */
 export function sources({ dots = [], path = [], spokes = [], outline = [], me }: MapProps) {
-  const area =
-    outline.length > 2
-      ? [feature({ type: 'Polygon', coordinates: [[...outline, outline[0]!].map(at)] })]
-      : outline.length === 2
-        ? [line(outline)]
-        : []
+  const corners = outline.map((corner) => point(corner))
   return {
-    outline: collect(...area, ...outline.map((corner) => point(corner))),
+    outline: collect(...area(outline), ...corners),
     path: collect(...(path.length > 1 ? [line(path)] : []), ...spokes.map(line)),
     dots: collect(
-      ...dots.map(({ id, fill, fg = color.ink, line = '#ffffff', text = '', size = 11, ring = false, ...where }) =>
-        point(where, { id, fill, fg, line, text, size, ring }),
+      ...dots.map(
+        ({ id, fill, fg = color.ink, line: edge = '#ffffff', text = '', size = 11, ring = false, ...where }) =>
+          point(where, { id, fill, fg, line: edge, text, size, ring }),
       ),
     ),
     me: collect(...(me ? [point(me)] : [])),
   }
 }
 
-export type SourceName = keyof ReturnType<typeof sources>
+type SourceName = keyof ReturnType<typeof sources>
 type Layer = LayerSpecification & { source: SourceName }
 
 export const layers = [
@@ -159,8 +161,8 @@ export const layers = [
 export function bounds({ dots = [], path = [] }: MapProps): [number, number, number, number] | null {
   const points = [...dots, ...path]
   if (!points.length) return null
-  const lons = points.map(({ lon }) => lon),
-    lats = points.map(({ lat }) => lat)
+  const lons = points.map(({ lon }) => lon)
+  const lats = points.map(({ lat }) => lat)
   return [
     Math.min(...lons) - 0.0005,
     Math.min(...lats) - 0.0005,
@@ -168,5 +170,8 @@ export function bounds({ dots = [], path = [] }: MapProps): [number, number, num
     Math.max(...lats) + 0.0005,
   ]
 }
+
+/** Changes whenever the map should move, and not when only a color does. */
+export const viewOf = (props: MapProps) => JSON.stringify(props.center ? [props.center, props.zoom] : bounds(props))
 
 export const paddingOf = ({ padding }: MapProps) => ({ top: 40, right: 40, bottom: 40, left: 40, ...padding })

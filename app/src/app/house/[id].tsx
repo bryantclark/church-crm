@@ -1,11 +1,11 @@
 import { router, useLocalSearchParams } from 'expo-router'
-import { useState } from 'react'
 import { AnswerInput, AnswerText } from '../../cards/answers'
 import { useAction, useChange } from '../../lib/api'
-import { day, resultNames, shortDay, splitAddress } from '../../lib/format'
+import { day, resultNames, shortDay } from '../../lib/format'
+import { splitAddress } from '../../lib/place'
 import { useMe } from '../../lib/roles'
 import {
-  Button,
+  Confirm,
   Grow,
   Item,
   Link,
@@ -19,21 +19,20 @@ import {
   Stack,
   Sun,
   T,
-  color,
 } from '../../ui'
 
 export default function House() {
   const { id } = useLocalSearchParams<{ id: string }>()
   const { lead } = useMe()
   const { data: house, error } = useAction('getHouse', { id })
-  const [asking, setAsking] = useState(false)
-  const update = useChange('updateHouse', () => setAsking(false))
-  if (!house)
+  const update = useChange('updateHouse')
+  if (!house) {
     return (
       <Screen back>
         <Problem error={error} />
       </Screen>
     )
+  }
   const answers = house.answers.filter(({ value }) => lead || value !== null)
   const { number, street } = splitAddress(house.address)
 
@@ -91,7 +90,7 @@ export default function House() {
                       <AnswerInput
                         question={answer}
                         value={answer.value}
-                        onChange={(value) => update.mutate({ id, answers: { [answer.id]: value as string } })}
+                        onChange={(value) => update.mutate({ id, answers: { [answer.id]: value } })}
                       />
                     ) : (
                       <AnswerText answer={answer} />
@@ -117,29 +116,14 @@ export default function House() {
               </Item>
             )}
           />
-          {lead &&
-            !house.doNotVisitAt &&
-            (asking ? (
-              <Panel pad>
-                <T>Everyone will skip this house. Contact details kept here are deleted after 7 days.</T>
-                <Row>
-                  <Button
-                    kind="stop"
-                    title="Do not visit"
-                    style={{ flex: 1 }}
-                    onPress={() => update.mutate({ id, doNotVisit: true })}
-                  />
-                  <Button title="Cancel" onPress={() => setAsking(false)} />
-                </Row>
-              </Panel>
-            ) : (
-              <Button
-                kind="danger"
-                title="Mark do not visit"
-                onPress={() => setAsking(true)}
-                style={{ backgroundColor: color.paper }}
-              />
-            ))}
+          {lead && !house.doNotVisitAt && (
+            <Confirm
+              title="Mark do not visit"
+              action="Do not visit"
+              about="Everyone will skip this house. Contact details kept here are deleted after 7 days."
+              onConfirm={() => update.mutate({ id, doNotVisit: true })}
+            />
+          )}
         </Stack>
       </Row>
     </Screen>

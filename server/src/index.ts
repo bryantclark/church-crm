@@ -29,8 +29,9 @@ app.use(async (c, next) => {
   c.header('Referrer-Policy', 'same-origin')
   c.header('Content-Security-Policy', `frame-ancestors https://${claudePanelHost} https://claude.ai`)
 })
-if (process.env['NODE_ENV'] !== 'production')
+if (process.env['NODE_ENV'] !== 'production') {
   app.use('/api/*', cors({ origin: (origin) => origin, exposeHeaders: ['set-auth-token'] }))
+}
 
 app.on(['GET', 'POST'], ['/api/auth/*', '/.well-known/*'], (c) => auth.handler(c.req.raw))
 

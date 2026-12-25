@@ -2,7 +2,11 @@ import { Check, ChevronDown, X } from 'lucide-react-native'
 import { useState, type ReactNode } from 'react'
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { Grow, IconButton, Item, Label, Row, T, Tap, styles } from './basics'
+import { IconButton, Tap } from './buttons'
+import { Label, inputStyle } from './inputs'
+import { Grow, Row } from './layout'
+import { Item } from './lists'
+import { T } from './text'
 import { color, useWide } from './theme'
 
 /** Slides up on a phone and sits in the middle on a computer. */
@@ -41,9 +45,12 @@ export function Sheet({
   )
 }
 
-export type Option<V> = { value: V; name: string; about?: string }
+type Option<V> = { value: V; name: string; about?: string }
 
-export const Options = <V,>({
+/** What a list of choices can stand for. */
+type Value = string | number | null
+
+export const Options = <V extends Value>({
   options,
   value,
   onPick,
@@ -54,7 +61,7 @@ export const Options = <V,>({
 }) =>
   options.map((option, index) => (
     <Item
-      key={option.name + index}
+      key={option.value}
       first={index === 0}
       aria-selected={option.value === value}
       onPress={() => onPick(option.value)}
@@ -67,7 +74,7 @@ export const Options = <V,>({
     </Item>
   ))
 
-export function Select<V>({
+export function Select<V extends Value>({
   title,
   options,
   value,
@@ -87,7 +94,7 @@ export function Select<V>({
       <Tap
         aria-label={`${title}: ${chosen ?? placeholder}`}
         onPress={() => setOpen(true)}
-        style={[styles.input, { flexDirection: 'row', alignItems: 'center' }]}
+        style={[inputStyle, { flexDirection: 'row', alignItems: 'center' }]}
       >
         <Grow>
           <T tone={chosen ? color.ink : color.soft}>{chosen ?? placeholder}</T>

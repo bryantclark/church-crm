@@ -9,7 +9,12 @@ const soon = (hours: number) => days(hours / 24)
 const oak = at('12 Oak St')
 
 let it: Awaited<ReturnType<typeof makeChurch>>
-let person: string, house: string, gathering: string, outing: string, phone: string, handedOut: string
+let person: string
+let house: string
+let gathering: string
+let outing: string
+let phone: string
+let handedOut: string
 
 beforeAll(async () => {
   it = await makeChurch()

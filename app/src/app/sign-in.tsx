@@ -28,7 +28,7 @@ export default function SignIn() {
     setSession({ server: clean })
   }
   if (token && !waiting) return <Redirect href="/" />
-  if (!server || address !== server)
+  if (!server || address !== server) {
     return (
       <Centered title="Church Cards">
         <Panel pad>
@@ -49,7 +49,8 @@ export default function SignIn() {
         </Panel>
       </Centered>
     )
-  if (!send.isSuccess)
+  }
+  if (!send.isSuccess) {
     return (
       <Centered title="Church Cards">
         <Panel pad>
@@ -74,6 +75,7 @@ export default function SignIn() {
         {Platform.OS !== 'web' && <Link title="Use a different church" onPress={() => setAddress('')} />}
       </Centered>
     )
+  }
   return (
     <Centered title="Check your email">
       <Panel pad>

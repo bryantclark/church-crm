@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { ScrollView, View } from 'react-native'
-import { styles } from './basics'
 import { Glass } from './Glass'
+import { panelStyle } from './layout'
 import type { MapProps } from './map/layers'
 import { Map } from './map/Map'
 import { Backdrop, Header, Screen } from './Screen'
@@ -21,16 +21,17 @@ export function MapStage({
   children: ReactNode
   above?: ReactNode
 }) {
-  if (!useWide())
+  if (!useWide()) {
     return (
       <Screen title={title} back={back}>
-        <View style={styles.panel}>
+        <View style={panelStyle}>
           <Map {...map} inPage style={{ height: 300 }} />
         </View>
         {above}
         {children}
       </Screen>
     )
+  }
   return (
     <Backdrop>
       <Header title={title} />

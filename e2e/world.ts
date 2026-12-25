@@ -1,4 +1,7 @@
-import { execFileSync, spawn, type ChildProcess } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
+import { setTimeout } from 'node:timers/promises'
+import type { Role, Status } from '@church-cards/server/actions'
+import type { Call } from '@church-cards/server/api'
 
 /** Starts the real server on a fresh database and fills in a made-up church. Expects a local Postgres with postgres/postgres. */
 export async function makeWorld(port: number, show = false) {
@@ -24,7 +27,7 @@ export async function makeWorld(port: number, show = false) {
   )
 
   const login = (name: string) => `postgres://${name}:${name}@localhost/${database}`
-  const server: ChildProcess = spawn('node', ['src/index.ts'], {
+  const server = spawn('node', ['src/index.ts'], {
     cwd: '../server',
     stdio: ['ignore', 'pipe', 'pipe'],
     env: {
@@ -41,16 +44,18 @@ export async function makeWorld(port: number, show = false) {
   const codes = new Map<string, string>()
   let log = ''
   const started = new Promise<void>((resolve, reject) => {
-    server.stdout!.on('data', (chunk) => {
-      log += chunk
+    server.stdout.on('data', (chunk: Buffer) => {
+      log += String(chunk)
       if (show) process.stdout.write(chunk)
-      for (const [, email, code] of String(chunk).matchAll(/Mail to (\S+): (\d{6})/g)) codes.set(email!, code!)
+      for (const [, email = '', digits = ''] of String(chunk).matchAll(/Mail to (\S+): (\d{6})/g)) {
+        codes.set(email, digits)
+      }
       if (log.includes('is running')) resolve()
     })
     server.on('exit', () => reject(new Error(log)))
   })
-  server.stderr!.on('data', (chunk) => {
-    log += chunk
+  server.stderr.on('data', (chunk: Buffer) => {
+    log += String(chunk)
   })
   await started
 
@@ -61,8 +66,11 @@ export async function makeWorld(port: number, show = false) {
       body: JSON.stringify(body),
     })
   async function code(email: string) {
-    while (!codes.has(email)) await new Promise((resolve) => setTimeout(resolve, 20))
-    const found = codes.get(email)!
+    let found = codes.get(email)
+    while (!found) {
+      await setTimeout(20)
+      found = codes.get(email)
+    }
     codes.delete(email)
     return found
   }
@@ -70,18 +78,21 @@ export async function makeWorld(port: number, show = false) {
   async function newToken(email: string) {
     await post('/api/auth/email-otp/send-verification-otp', { email, type: 'sign-in' })
     const response = await post('/api/auth/sign-in/email-otp', { email, otp: await code(email) })
-    return response.headers.get('set-auth-token')!
+    const token = response.headers.get('set-auth-token')
+    if (!token) throw new Error(await response.text())
+    return token
   }
   async function signIn(email: string, church?: string) {
-    if (!tokens.has(email)) tokens.set(email, newToken(email))
-    const token = await tokens.get(email)!
-    const call = async (action: string, input?: unknown): Promise<any> => {
+    const pending = tokens.get(email) ?? newToken(email)
+    tokens.set(email, pending)
+    const token = await pending
+    const call: Call = async (action, input) => {
       const result = await post(`/api/${action}`, input, {
         authorization: `Bearer ${token}`,
         ...(church && { 'x-church': church }),
       })
       if (!result.ok) throw new Error(`${action}: ${await result.text()}`)
-      return result.json()
+      return (await result.json()) as never
     }
     return { token, call }
   }
@@ -108,62 +119,34 @@ const people = [
   ['Simone Carter', 'visitor', '325 Linden St', 2, 2],
   ['Andre Lyle', 'visitor', '307 Alder St', 1, 3],
   ['Dana Whitcomb', 'visitor', null, 3, 1],
-] as const
+] as const satisfies [name: string, Status, address: string | null, away: number, often: number][]
+type PersonName = (typeof people)[number][0]
 
+/** A made-up church in a made-up town, with a season of attendance, visits planned and an outing running now. */
 export async function fillChurch(world: World) {
   const { call: first } = await world.signIn('samuel@example.com')
   const { id: church } = await first('createChurch', { name: 'Fairview Chapel', pastor: 'Samuel Okafor' })
   const { call, token } = await world.signIn('samuel@example.com', church)
   await call('saveChurch', { address: '340 Oak St, Fairview, OH 45000', lon: -84.1874, lat: 39.7562 })
-  const staff: Record<string, string> = {}
-  for (const [name, role] of [
-    ['Janet Pruitt', 'admin'],
-    ['Walt Hendricks', 'visitation'],
-    ['Tyler Nguyen', 'attendance'],
-    ['Marcy Boone', 'outreach'],
-  ] as const)
-    staff[role] = (
-      await call('setStaff', { email: `${name.split(' ')[0]!.toLowerCase()}@example.com`, name, roles: [role] })
-    ).id
-  staff.pastor = (await call('listStaff')).find((one: any) => one.roles.includes('pastor')).id
 
-  const fields: any[] = await call('listFields')
-  const field = (name: string) => fields.find((one) => one.name === name).id
-  const ids: Record<string, string> = {}
-  for (const [index, [name, status, address]] of people.entries())
-    ids[name] = (
-      await call('savePerson', {
-        name,
-        status,
-        answers: { [field('Phone')]: `555-01${10 + index}` },
-        ...(address && { address: { address, city: 'Fairview', state: 'OH', zip: '45000' } }),
-        ...(name === 'Nora Whitfield' && { addressHidden: true }),
-      })
-    ).id
-  for (let week = 17; week >= 0; week--) {
-    const { id: gatheringId } = await call('saveGathering', {
-      name: 'Sunday morning',
-      startsAt: days(week === 0 ? -0.02 : -7 * week),
-    })
-    if (week)
-      await Promise.all(
-        people
-          .filter(([, , , away, often]) => week > away && week <= away + often + 1)
-          .map(([name]) => call('markAttendance', { gatheringId, personId: ids[name], present: true })),
-      )
-  }
-  await call('addNote', { personId: ids['Mabel Stroud'], body: 'Hip surgery in April. Needs rides until July.' })
-  await call('assignVisit', { personId: ids['Thomas Adeyemi'], userId: staff.visitation, startsAt: days(1) })
-  await call('assignVisit', { personId: ids['Simone Carter'], userId: staff.visitation })
+  const fields = await call('listFields')
+  const field = (name: string) => idOf(fields, name)
+  const staff = await addStaff(call)
+  const ids = await addPeople(call, field('Phone'))
+  await addAttendance(call, ids)
+  const person = (name: PersonName) => ids[name]
+  await call('addNote', { personId: person('Mabel Stroud'), body: 'Hip surgery in April. Needs rides until July.' })
+  await call('assignVisit', { personId: person('Thomas Adeyemi'), userId: staff.visitation, startsAt: days(1) })
+  await call('assignVisit', { personId: person('Simone Carter'), userId: staff.visitation })
 
   const outline = [
-    [-84.1903, 39.7586],
-    [-84.1855, 39.7586],
-    [-84.1855, 39.7594],
-    [-84.1903, 39.7594],
-  ].map(([lon, lat]) => ({ lon, lat }))
-  const houses: { id: string; address: string; lon: number; lat: number }[] = await call('housesInside', { outline })
-  const [form] = await call('listForms')
+    { lon: -84.1903, lat: 39.7586 },
+    { lon: -84.1855, lat: 39.7586 },
+    { lon: -84.1855, lat: 39.7594 },
+    { lon: -84.1903, lat: 39.7594 },
+  ]
+  const houses = await call('housesInside', { outline })
+  const [form = never('survey')] = await call('listForms')
   const { id: outing } = await call('saveOuting', {
     name: 'Alder Street walk',
     startsAt: days(-0.02),
@@ -173,5 +156,57 @@ export async function fillChurch(world: World) {
     houseIds: houses.map(({ id }) => id),
     defaults: { [field('Handed out')]: 'Welcome booklet' },
   })
-  return { church, call, token, staff, ids, houses, outing, field }
+  return { church, call, token, staff, person, houses, form, outing, field }
+}
+
+const never = (what: string) => {
+  throw new Error(`The made-up church has no ${what}.`)
+}
+const idOf = (list: { id: string; name: string }[], name: string) =>
+  (list.find((one) => one.name === name) ?? never(name)).id
+
+async function addStaff(call: Call) {
+  const add = async (name: string, role: Role) => {
+    const [first = ''] = name.toLowerCase().split(' ')
+    const { id } = await call('setStaff', { email: `${first}@example.com`, name, roles: [role] })
+    return id
+  }
+  return {
+    pastor: idOf(await call('listStaff'), 'Samuel Okafor'),
+    admin: await add('Janet Pruitt', 'admin'),
+    visitation: await add('Walt Hendricks', 'visitation'),
+    attendance: await add('Tyler Nguyen', 'attendance'),
+    outreach: await add('Marcy Boone', 'outreach'),
+  }
+}
+
+async function addPeople(call: Call, phone: string) {
+  const ids: Record<string, string> = {}
+  for (const [index, [name, status, address]] of people.entries()) {
+    const { id } = await call('savePerson', {
+      name,
+      status,
+      answers: { [phone]: `555-01${10 + index}` },
+      ...(address && { address: { address, city: 'Fairview', state: 'OH', zip: '45000' } }),
+      ...(name === 'Nora Whitfield' && { addressHidden: true }),
+    })
+    ids[name] = id
+  }
+  return ids as Record<PersonName, string>
+}
+
+/** Eighteen Sundays. This week's is still empty, for the attendance test to fill in. */
+async function addAttendance(call: Call, ids: Record<PersonName, string>) {
+  for (let week = 17; week >= 0; week--) {
+    const { id: gatheringId } = await call('saveGathering', {
+      name: 'Sunday morning',
+      startsAt: days(week === 0 ? -0.02 : -7 * week),
+    })
+    if (!week) return
+    await Promise.all(
+      people
+        .filter(([, , , away, often]) => week > away && week <= away + often + 1)
+        .map(([name]) => call('markAttendance', { gatheringId, personId: ids[name], present: true })),
+    )
+  }
 }

@@ -1,6 +1,7 @@
+import type { AnswerValue } from '@church-cards/server/actions'
 import Papa from 'papaparse'
 import type { Input, Output } from './api'
-import { toNumber } from './format.ts'
+import { isoDay, toNumber } from './format.ts'
 
 type Row = Input<'importPeople'>['rows'][number]
 type FieldInfo = Pick<Output<'listFields'>[number], 'id' | 'name' | 'type' | 'options'>
@@ -55,24 +56,23 @@ export function guessTargets(columns: string[], fields: FieldInfo[]) {
   })
 }
 
-const states =
+const states = new Set(
   'AL AK AZ AR CA CO CT DE FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY DC'.split(
     ' ',
-  )
+  ),
+)
 
 /** Turns a cell into the kind of answer the field holds, or null when it does not fit. */
-function toAnswer(text: string, { type, options }: FieldInfo) {
+function toAnswer(text: string, { type, options }: FieldInfo): AnswerValue {
   if (type === 'number') return toNumber(text)
   if (type === 'checkbox') return /^(y|yes|true|1|x)$/i.test(text)
   if (type === 'date') return toDate(text)
   const option = (value: string) => options.find((one) => one.toLowerCase() === value.trim().toLowerCase())
   if (type === 'choice') return option(text) ?? null
   if (type === 'multi_choice') {
-    const chosen = text
-      .split(/[;,]/)
-      .filter((part) => part.trim())
-      .map(option)
-    return chosen.includes(undefined) ? null : chosen
+    const parts = text.split(/[;,]/).filter((part) => part.trim())
+    const chosen = parts.map(option).filter((one) => one !== undefined)
+    return chosen.length === parts.length ? chosen : null
   }
   return text
 }
@@ -82,7 +82,7 @@ function toDate(text: string) {
   if (Number.isNaN(date.getTime())) return null
   // With a short year, 12/2/38 means 1938.
   if (!/\d{4}/.test(text) && date > new Date()) date.setFullYear(date.getFullYear() - 100)
-  return date.toLocaleDateString('en-CA')
+  return isoDay(date)
 }
 
 const statuses: [Row['status'], RegExp][] = [
@@ -90,6 +90,29 @@ const statuses: [Row['status'], RegExp][] = [
   ['regular', /^regulars?( attend(er|ee)s?)?$|^attend(er|ee)s?$/],
   ['visitor', /^(visitors?|guests?)$/],
 ]
+
+/** The address in a row, and whether enough of it is there to use. */
+function addressOf(cell: (target: BuiltIn) => string) {
+  // Spreadsheets drop the zero at the start of a ZIP code.
+  const zip = cell('zip').slice(0, 5).padStart(5, '0')
+  const address = {
+    address: cell('address'),
+    unit: cell('unit'),
+    city: cell('city'),
+    state: cell('state').toUpperCase(),
+    zip,
+  }
+  const isComplete =
+    !!address.address && !!address.city && states.has(address.state) && /^\d{5}$/.test(zip) && !!cell('zip')
+  return { address, isComplete }
+}
+
+/** Anything not recognized comes in as a visitor. A list without statuses is taken to be the members. */
+function statusOf(text: string): Pick<Row, 'status'> & { isKnown: boolean } {
+  if (!text) return { status: 'member', isKnown: true }
+  const status = statuses.find(([, pattern]) => pattern.test(text.toLowerCase()))?.[0]
+  return { status: status ?? 'visitor', isKnown: !!status }
+}
 
 /** Builds the cards to add, and says what had to be left out. */
 export function toPeople(rows: string[][], targets: (string | null)[], fields: FieldInfo[]) {
@@ -102,35 +125,18 @@ export function toPeople(rows: string[][], targets: (string | null)[], fields: F
       problems.noName++
       continue
     }
+    const { status, isKnown } = statusOf(cell('status'))
+    if (!isKnown) problems.badStatus++
+    const { address, isComplete } = addressOf(cell)
+    if (address.address && !isComplete) problems.badAddress++
 
-    const given = cell('status').toLowerCase()
-    const known = statuses.find(([, pattern]) => pattern.test(given))?.[0]
-    if (given && !known) problems.badStatus++
-    const status = known ?? (given ? 'visitor' : 'member')
-
-    const address = {
-      address: cell('address'),
-      unit: cell('unit'),
-      city: cell('city'),
-      state: cell('state').toUpperCase(),
-      zip: cell('zip').slice(0, 5).padStart(5, '0'),
+    const answers: NonNullable<Row['answers']> = {}
+    for (const field of fields.filter(({ id }) => cell(id))) {
+      const answer = toAnswer(cell(field.id), field)
+      if (answer === null) problems.badAnswer++
+      else answers[field.id] = answer
     }
-    const complete =
-      !!address.address &&
-      !!address.city &&
-      states.includes(address.state) &&
-      /^\d{5}$/.test(address.zip) &&
-      !!cell('zip')
-    if (address.address && !complete) problems.badAddress++
-
-    const answers: Record<string, never> = {}
-    for (const field of fields) {
-      const text = cell(field.id)
-      const answer = text ? toAnswer(text, field) : null
-      if (text && answer === null) problems.badAnswer++
-      if (answer !== null) answers[field.id] = answer as never
-    }
-    people.push({ name, status, answers, ...(complete && { address }) })
+    people.push({ name, status, answers, ...(isComplete && { address }) })
   }
   return { people, problems }
 }

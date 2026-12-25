@@ -1,4 +1,4 @@
-import type { z } from 'zod'
+import { z } from 'zod'
 import type { Sql, Who } from './db.ts'
 
 export type Action<I extends z.ZodType = z.ZodType, O = unknown> = {
@@ -13,6 +13,9 @@ export const action = <I extends z.ZodType, O>(
   run: Action<I, O>['run'],
   after?: Action['after'],
 ): Action<I, O> => ({ input, run, after })
+
+/** A time with its time zone, such as 2027-05-20T14:00:00Z. */
+export const moment = z.iso.datetime({ offset: true }).transform((text) => new Date(text))
 
 export const isAction = (value: unknown): value is Action =>
   typeof value === 'object' && value !== null && 'run' in value && 'input' in value

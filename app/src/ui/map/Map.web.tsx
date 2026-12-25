@@ -1,81 +1,97 @@
 import 'maplibre-gl/dist/maplibre-gl.css'
-import { GeoJSONSource, Map as MapLibre, NavigationControl, setWorkerUrl } from 'maplibre-gl'
-import { useEffect, useRef, useState } from 'react'
+import {
+  Map as MapLibre,
+  NavigationControl,
+  setWorkerUrl,
+  type GeoJSONSource,
+  type MapMouseEvent,
+  type PointLike,
+} from 'maplibre-gl'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { View } from 'react-native'
-import { bounds, layers, mapStyle, paddingOf, sources, unitedStates, type MapProps, type SourceName } from './layers'
+import { keysOf } from '../../lib/format'
+import { bounds, layers, mapStyle, paddingOf, sources, unitedStates, viewOf, type MapProps } from './layers'
 
 setWorkerUrl('/map-worker.mjs')
 
+/** How far from a dot a tap still counts, in pixels. */
+const slack = 10
+
 export function Map(props: MapProps) {
+  const { center, zoom = 17, inset: { right = 0, bottom = 0 } = {}, onDot, onTap } = props
   const element = useRef<HTMLDivElement>(null)
-  const latest = useRef(props)
-  latest.current = props
   const [map, setMap] = useState<MapLibre>()
 
-  useEffect(() => {
-    const { center, zoom = 17 } = latest.current.center ? latest.current : unitedStates
+  const tap = useEffectEvent(({ target, point: { x, y }, lngLat }: MapMouseEvent) => {
+    const area: [PointLike, PointLike] = [
+      [x - slack, y - slack],
+      [x + slack, y + slack],
+    ]
+    const [hit] = onDot && target.getLayer('dot') ? target.queryRenderedFeatures(area, { layers: ['dot'] }) : []
+    if (hit) onDot?.(String(hit.properties['id']))
+    else onTap?.({ lon: lngLat.lng, lat: lngLat.lat })
+  })
+
+  const create = useEffectEvent((container: HTMLElement) => {
     const created = new MapLibre({
-      container: element.current!,
+      container,
       style: mapStyle,
-      center,
-      zoom,
+      ...(center ? { center, zoom } : unitedStates),
       attributionControl: { compact: true },
       dragRotate: false,
-      cooperativeGestures: latest.current.inPage,
+      cooperativeGestures: props.inPage,
     })
-    if (matchMedia('(pointer: fine)').matches)
+    if (matchMedia('(pointer: fine)').matches) {
       created.addControl(new NavigationControl({ showCompass: false }), 'bottom-left')
-    created.on('load', () => {
-      for (const [name, data] of Object.entries(sources(latest.current)))
-        created.addSource(name, { type: 'geojson', data })
-      for (const layer of layers) created.addLayer(layer)
-      setMap(created)
-    })
-    created.on('click', ({ point: { x, y }, lngLat }) => {
-      const { onDot, onTap } = latest.current
-      const [hit] =
-        onDot && created.getLayer('dot')
-          ? created.queryRenderedFeatures(
-              [
-                [x - 10, y - 10],
-                [x + 10, y + 10],
-              ],
-              { layers: ['dot'] },
-            )
-          : []
-      if (hit) onDot!(hit.properties.id)
-      else onTap?.({ lon: lngLat.lng, lat: lngLat.lat })
-    })
+    }
+    return created
+  })
+
+  useEffect(() => {
+    const container = element.current
+    if (!container) return undefined
+    const created = create(container)
+    created.on('load', () => setMap(created))
+    created.on('click', (event) => tap(event))
     const resizes = new ResizeObserver(() => created.resize())
-    resizes.observe(element.current!)
+    resizes.observe(container)
     return () => {
       resizes.disconnect()
       created.remove()
     }
   }, [])
 
-  const data = JSON.stringify(sources(props))
+  const drawing = sources(props)
+  const draw = useEffectEvent((on: MapLibre) => {
+    for (const name of keysOf(drawing)) {
+      const source = on.getSource<GeoJSONSource>(name)
+      if (source) void source.setData(drawing[name])
+      else on.addSource(name, { type: 'geojson', data: drawing[name] })
+    }
+    for (const layer of layers) if (!on.getLayer(layer.id)) on.addLayer(layer)
+  })
+  const data = JSON.stringify(drawing)
   useEffect(() => {
-    if (!map) return
-    for (const [name, value] of Object.entries(sources(latest.current)))
-      map.getSource<GeoJSONSource>(name as SourceName)?.setData(value)
+    if (map) draw(map)
   }, [map, data])
 
   // Keeps the map's own buttons and credits clear of floating panels.
-  const { right = 0, bottom = 0 } = props.inset ?? {}
   useEffect(() => {
-    const controls = element.current!.querySelector<HTMLElement>('.maplibregl-control-container')!
+    const controls = element.current?.querySelector<HTMLElement>('.maplibregl-control-container')
+    if (!controls) return
     Object.assign(controls.style, { position: 'absolute', inset: `0 ${right}px ${bottom}px 0`, pointerEvents: 'none' })
   }, [right, bottom])
 
-  const { center, zoom = 17 } = props
-  const box = center ? null : bounds(props)?.join()
+  const look = useEffectEvent((on: MapLibre) => {
+    const padding = paddingOf(props)
+    const box = bounds(props)
+    if (center) on.easeTo({ center, zoom, padding })
+    else if (box) on.fitBounds(box, { padding, maxZoom: 17, duration: 600 })
+  })
+  const view = viewOf(props)
   useEffect(() => {
-    if (!map) return
-    const padding = paddingOf(latest.current)
-    if (center) map.easeTo({ center, zoom, padding })
-    else if (box) map.fitBounds(bounds(latest.current)!, { padding, maxZoom: 17, duration: 600 })
-  }, [map, box, center?.lon, center?.lat, zoom])
+    if (map) look(map)
+  }, [map, view])
 
   return (
     <View style={[{ backgroundColor: '#e6eff8' }, props.style]}>

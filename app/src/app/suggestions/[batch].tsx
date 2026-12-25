@@ -3,6 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
 import { call, queries, useAction, useChange } from '../../lib/api'
 import { nameOf } from '../../lib/format'
+import { canVisit } from '../../lib/roles'
 import { Button, Done, List, Options, Panel, PersonItem, Problem, Row, Screen, Sheet, T } from '../../ui'
 
 /** What an assistant proposed, with real names. Also shown inside Claude. */
@@ -11,29 +12,33 @@ export default function Suggestion() {
   const { data, error } = useAction('listSuggestions', { batchId: batch })
   const { data: staff = [] } = useAction('listStaff')
   const [asking, setAsking] = useState(false)
+  const [suggestion] = data ?? []
+  const people = suggestion?.people ?? []
+  const [someone, another] = people
+  const ids = people.map(({ id }) => id)
   const settle = useChange('settleSuggestions')
   const assign = useMutation({
     mutationFn: async (userId: string) => {
-      for (const { personId } of suggestion!.people) await call('assignVisit', { personId, userId })
+      for (const { personId } of people) await call('assignVisit', { personId, userId })
       await call('settleSuggestions', { ids })
     },
     onSuccess: () => queries.invalidateQueries(),
   })
-  const suggestion = data?.[0]
-  if (!data)
+  if (!data) {
     return (
       <Screen back title="Suggestion">
         <Problem error={error} />
       </Screen>
     )
-  if (!suggestion)
+  }
+  if (!suggestion) {
     return (
       <Screen back title="Suggestion">
         <Done>All taken care of</Done>
       </Screen>
     )
-  const { action, reason, people } = suggestion
-  const ids = people.map(({ id }) => id)
+  }
+  const { action, reason } = suggestion
   const open = (pathname: '/route' | '/meet') => {
     settle.mutate({ ids })
     router.push({ pathname, params: { people: people.map(({ personId }) => personId).join() } })
@@ -78,14 +83,12 @@ export default function Suggestion() {
         {action !== 'look' && <Button title="Dismiss" onPress={() => settle.mutate({ ids })} />}
       </Row>
       <Sheet
-        title={people.length === 1 ? `Who can visit ${nameOf(people[0]!.name)}?` : 'Who can visit them?'}
+        title={someone && !another ? `Who can visit ${nameOf(someone.name)}?` : 'Who can visit them?'}
         open={asking}
         onClose={() => setAsking(false)}
       >
         <Options
-          options={staff
-            .filter(({ roles }) => roles.some((role) => ['pastor', 'admin', 'visitation'].includes(role)))
-            .map(({ id, name }) => ({ value: id, name }))}
+          options={staff.filter(canVisit).map(({ id, name }) => ({ value: id, name }))}
           onPick={(userId) => {
             setAsking(false)
             assign.mutate(userId)
