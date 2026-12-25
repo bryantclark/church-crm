@@ -19,9 +19,10 @@ A church can host it with one Docker Compose file. The hosted version runs the s
 3. **MCP server:** `list_people`, `attendance_totals` and `suggest`, connected through standard OAuth sign-in. Trial the names panel in Claude here, before building screens around it.
 4. **App:** every screen in the design, plus a page to review an assistant's suggestions.
 5. **Maps:** street map, address lookup, house points for a chosen area, walking routes and meeting places.
-6. **Outings:** automatic marking by GPS, offline use, upload when the signal returns, and erasing the phone's copy when the outing ends.
-7. **Moving in and out:** spreadsheet import and full export.
-8. **Hosting:** Docker Compose, nightly cleanup, backups and a setup guide.
+6. **Scheduling:** fit visits into free time in a sensible order, and a private calendar feed.
+7. **Outings:** automatic marking by GPS, offline use, upload when the signal returns, and erasing the phone's copy when the outing ends.
+8. **Moving in and out:** spreadsheet import and full export.
+9. **Hosting:** Docker Compose, nightly cleanup, backups and a setup guide.
 
 ## Done means
 

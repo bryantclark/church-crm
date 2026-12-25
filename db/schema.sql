@@ -110,6 +110,7 @@ create table assignment (
   person_id uuid not null,
   user_id uuid not null references app_user on delete cascade,
   due_on date,
+  starts_at timestamptz,
   completed_at timestamptz,
   foreign key (church_id, person_id) references person (church_id, id) on delete cascade
 );
@@ -279,6 +280,7 @@ create table suggestion (
   user_id uuid not null default me() references app_user on delete cascade,
   person_id uuid not null,
   reason text not null check (length(reason) <= 300),
+  free_times tstzmultirange,
   created_at timestamptz not null default now(),
   decided_at timestamptz,
   unique (batch_id, person_id),
@@ -591,13 +593,14 @@ create function ai_attendance() returns table (week date, people bigint)
 $$;
 
 -- Queues people for the user to review and returns the batch to link to. The action picks the screen it
--- opens: assign visits, plan a route, or find a meeting place.
-create function ai_suggest(action suggestion_action, tickets text[], reason text) returns uuid
+-- opens: assign visits, plan a route, or find a meeting place. With free times, the app picks the order
+-- and times itself, because the assistant never learns where anyone lives.
+create function ai_suggest(action suggestion_action, tickets text[], reason text, free_times tstzmultirange default null) returns uuid
   language plpgsql security definer set search_path = public, pg_temp as $$
 declare batch uuid := gen_random_uuid(); key text := ai_key(); found_count int;
 begin
-  insert into suggestion (batch_id, action, person_id, reason)
-    select batch, ai_suggest.action, p.id, ai_suggest.reason from person p
+  insert into suggestion (batch_id, action, person_id, reason, free_times)
+    select batch, ai_suggest.action, p.id, ai_suggest.reason, ai_suggest.free_times from person p
     where p.church_id = current_church() and p.status <> 'contact' and not p.hide_from_ai
       and ai_ticket(key, p.id) = any (tickets);
   get diagnostics found_count = row_count;
@@ -666,4 +669,4 @@ revoke insert, delete on church, app_user from app;
 revoke update, delete on access_log from app;
 grant execute on all functions in schema public to app;
 revoke execute on function purge() from app;
-grant execute on function ai_people(), ai_attendance(), ai_suggest(suggestion_action, text[], text) to ai;
+grant execute on function ai_people(), ai_attendance(), ai_suggest(suggestion_action, text[], text, tstzmultirange) to ai;

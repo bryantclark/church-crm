@@ -87,7 +87,7 @@ The MCP server uses its own database login, `ai`. That login cannot read any tab
 |---|---|---|
 | `list_people` | Ticket, status, weeks away, how often they came in the last 13 weeks and the 13 before, whether someone is already on it | |
 | `attendance_totals` | People per week, blank under 5 | |
-| `suggest` a visit, route or meeting place | A link | Real cards, a real map, and an approve button |
+| `suggest` a visit, route or meeting place, with optional free times | A link | Real cards, a real map, and an approve button |
 
 Never available to an assistant, even as a ticket: notes, custom fields, addresses, contacts from outreach, roles, exports and deletion.
 
@@ -99,6 +99,17 @@ Rules worth knowing:
 - **An assistant suggests and a person approves.** Nothing changes until the user taps approve in the app.
 - **Every use is logged,** and the pastor can see it.
 - **Regular alerts do not need an assistant.** "Away 3 weeks" is built into the app. An assistant adds the less obvious patterns.
+
+### Scheduling visits
+
+The app does the planning, and the assistant only brings the free time.
+
+1. The user asks for visits on Thursday afternoon. The assistant checks the user's calendar and calls `suggest` with tickets and the free times.
+2. The app orders the visits by location and gives each one a time, allowing for travel.
+3. The user sees real names and times, adjusts them, and approves.
+4. The visits appear in their own calendar through a private feed that Google, Apple and Outlook can subscribe to.
+
+There is no calendar in the app. Feed entries say "Visit" with a link, because an assistant that reads the calendar would otherwise see the names. Each user can choose to show names instead.
 
 ### Showing names in the chat
 
@@ -115,7 +126,6 @@ Build the panel's sign-in first, as a small trial. It is the one part of this no
 ## Not in this draft
 
 - Assistant access for visitation workers and volunteers, and outing or survey totals over MCP
-- Marking children. Until then, set `hide_from_ai` on their cards
 
 - Logins for ordinary members or children
 - Names collected door-to-door

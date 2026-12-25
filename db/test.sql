@@ -200,7 +200,7 @@ select eq('tickets say nothing else', bool_and(ticket ~ '^P[0-9a-f]{12}$'), true
 select eq('shows a pattern', array_agg(distinct recent || ', ' || weeks_away), '{"now and then, 1","now and then, 5"}')
   from seen where weeks_away is not null;
 select eq('small totals are hidden', count(people), 0::bigint) from ai_attendance();
-select ai_suggest('visit', array_agg(ticket), 'Away 5 weeks') as batch from seen where weeks_away = 5 \gset
+select ai_suggest('visit', array_agg(ticket), 'Away 5 weeks', '{[2030-01-01 13:00+00, 2030-01-01 15:00+00)}') as batch from seen where weeks_away = 5 \gset
 select eq('then counts as handled', handled, true) from ai_people() where weeks_away = 5;
 select denied('a made-up ticket fails', $$select ai_suggest('visit', '{P000000000000}', 'x')$$);
 select login(2);
@@ -215,6 +215,7 @@ set local role app;
 select login(1);
 select eq('the pastor sees who it was', array_agg(p.name), '{Ann}')
   from suggestion s join person p on p.id = s.person_id where s.batch_id = :'batch';
+select eq('and when they are free', upper(free_times) - lower(free_times), '2 hours') from suggestion where batch_id = :'batch';
 select eq('and what the assistant did', array_agg(distinct action), '{ai_people,ai_suggest}') from access_log;
 select login(2);
 select eq('others do not see my suggestions', count(*), 0::bigint) from suggestion;
