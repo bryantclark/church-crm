@@ -1,0 +1,7 @@
+{
+  "name": "church-cards",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "workspaces": ["server", "app"]
+}

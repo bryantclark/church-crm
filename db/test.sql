@@ -80,10 +80,17 @@ select eq('hidden address stays off the map', array_agg(name order by name), '{A
 select denied('cannot drop own pastor role', format('delete from membership where user_id = %L', id(1)));
 select denied('cannot erase the access log', 'delete from access_log');
 select denied('contact name needs consent', $$insert into person (name, status) values ('X', 'contact')$$);
-select denied('cannot run purge', 'select purge()');
+
+select set_staff('New@Example.com', 'New', '{visitation}') as new_staff \gset
+select set_staff('new@example.com', 'Other', '{outreach,visitation}');
+select eq('adds staff once and changes their roles', array_agg(role order by role), '{visitation,outreach}') from membership where user_id = :'new_staff';
+select denied('cannot drop own pastor role by editing staff', $$select set_staff('1@example.com', '', '{admin}')$$);
+select set_staff('new@example.com', '', '{}');
+select eq('removes staff', count(*), 0::bigint) from membership where user_id = :'new_staff';
 
 \echo '-- admin'
 select login(2);
+select denied('cannot add staff', $$select set_staff('x@example.com', 'X', '{pastor}')$$);
 select eq('sees everyone', count(*), 4::bigint) from person;
 select eq('no notes', count(*), 0::bigint) from note;
 select eq('sees phone', answer('Phone', id(1)), '"555-1"');
@@ -105,6 +112,10 @@ select eq('can write a note but not read it', count(*), 0::bigint) from note;
 select denied('cannot write about others', format('insert into note (person_id, body) values (%L, %L)', id(4), 'x'));
 select denied('cannot redirect an assignment', format('update assignment set person_id = %L', id(4)));
 select denied('cannot change status', $$update person set status = 'contact'$$);
+insert into calendar default values returning token as feed \gset
+select eq('calendar feed lists only scheduled visits', count(*), 0::bigint) from calendar_feed(:'feed');
+reset role; update assignment set starts_at = now() where user_id = id(3); set local role app;
+select eq('and leaves out hidden addresses', array_agg(name || ' ' || coalesce(address, 'none') order by name), '{"Ann 1 Oak St, Dayton","Bob none"}') from calendar_feed(:'feed');
 select complete_assignment(id(1)), complete_assignment(id(2));
 select eq('completing it ends access', array_agg(name), '{Bob}') from person;
 
@@ -151,8 +162,17 @@ select denied('cannot answer a field hidden from outreach',
 select denied('cannot add people', $$insert into person (name) values ('X')$$);
 select eq('adds a missing house', add_missing_house(id(1), '9 Elm St', '', 'Dayton', 'OH', '45402', -84.1, 39.7) is not null, true);
 select eq('cannot probe a known address', add_missing_house(id(1), '5 Oak St', '', 'Dayton', 'OH', '45402', -84.1, 39.7), null);
+select upload_visit(id(2), id(2), id(4), now(), 'talked', jsonb_build_object(id(3), 'later', id(4), 'hidden field'));
+select upload_visit(id(2), id(2), id(4), now(), 'talked', jsonb_build_object(id(3), 'later'));
+select denied('cannot upload to an outing they were not on', format('select upload_visit(%L, %L, %L, now(), null, %L)', id(8), id(9), id(4), '{}'));
 update visit set result = 'do_not_return' where id = id(1);
 select eq('do not return flags the house', do_not_visit, true) from outing_map(id(1)) where address = '3 Oak St';
+select upload_visit(id(1), id(1), id(3), now(), 'talked', '{}');
+select eq('taking it back clears the flag', do_not_visit, false) from outing_map(id(1)) where address = '3 Oak St';
+select upload_visit(id(1), id(1), id(3), now(), 'do_not_return', jsonb_build_object(id(3), 'bible'));
+select upload_visit(id(3), id(1), id(2), now(), null, '{}');
+select remove_visit(id(3));
+select eq('can remove a wrong mark', count(*), 0::bigint) from visit where visit.id = id(3);
 
 \echo '-- other church, no role, logged out'
 select login(7, 2);
@@ -166,7 +186,9 @@ select login(8);
 select eq('no role sees nothing', (select count(*) from person) + (select count(*) from field) + (select count(*) from church), 0::bigint);
 select create_church('New') as new_church \gset
 select set_config('app.church_id', :'new_church', true);
-select eq('new church gets default fields', count(*), 8::bigint) from field;
+select eq('new church gets default fields', count(*), 11::bigint) from field;
+select eq('and a survey', count(*), 3::bigint) from form_field;
+select eq('and shows in my churches', array_agg(name), '{New}') from my_churches();
 select eq('and its creator is pastor', my_roles(), '{pastor}');
 select set_config('app.user_id', '', true);
 select eq('logged out sees nothing', count(*), 0::bigint) from person;
@@ -189,7 +211,7 @@ set local role ai;
 select eq('can read no table', string_agg(relname, ','), null) from pg_class
   where relnamespace = 'public'::regnamespace and relkind in ('r', 'v', 'm') and has_table_privilege('ai', oid, 'select')
     and relname not in ('spatial_ref_sys', 'geometry_columns', 'geography_columns');
-select eq('can call only its five functions', array_agg(proname::text order by proname), '{ai_attendance,ai_book,ai_people,ai_suggest,ai_travel}')
+select eq('can call only its six functions', array_agg(proname::text order by proname), '{ai_attendance,ai_book,ai_church,ai_people,ai_suggest,ai_travel}')
   from pg_proc p where pronamespace = 'public'::regnamespace and has_function_privilege('ai', p.oid, 'execute')
     and xmin = (select xmin from pg_proc where proname = 'ai_people');
 select denied('cannot read names', 'select name from person');
@@ -201,6 +223,7 @@ select eq('leaves out contacts and hidden people', count(*), 3::bigint) from see
 select eq('tickets say nothing else', bool_and(ticket ~ '^P[0-9a-f]{12}$'), true) from seen;
 select eq('shows a pattern', array_agg(distinct recent || ', ' || weeks_away), '{"now and then, 1","now and then, 5"}')
   from seen where weeks_away is not null;
+select eq('finds the church', ai_church(), id(1));
 select eq('small totals are hidden', count(people), 0::bigint) from ai_attendance();
 select ai_suggest('visit', array_agg(ticket), 'Away 5 weeks') as batch from seen where weeks_away = 5 \gset
 select eq('then counts as handled', handled, true) from ai_people() where weeks_away = 5;
@@ -265,6 +288,6 @@ delete from church where id = id(1);
 set constraints all immediate;
 select eq('deleting a church removes its cards', count(*), 0::bigint) from person;
 select eq('every table has row-level security', string_agg(relname, ','), null) from pg_class
-  where relnamespace = 'public'::regnamespace and relkind = 'r' and not relrowsecurity and relname <> 'spatial_ref_sys';
+  where relnamespace = 'public'::regnamespace and relkind = 'r' and not relrowsecurity and relname not in ('spatial_ref_sys', 'address_point');
 
 rollback;

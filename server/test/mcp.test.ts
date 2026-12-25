@@ -1,0 +1,181 @@
+import { createHash, randomBytes, randomUUID } from 'node:crypto'
+import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
+import { beforeAll, describe, expect, test } from 'vitest'
+import { aiDb, app, caller, claude, makeChurch, post, signIn } from './helpers.ts'
+
+const origin = 'http://localhost:3000'
+const days = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString()
+
+/** Goes through the same steps as a real assistant: sign in, consent, swap the code for a token. */
+async function connect(cookie: string) {
+  const { client_id, redirect_uris: [redirect_uri = ''] } = claude
+  const verifier = randomBytes(32).toString('base64url')
+  const authorize = await app.request(`${origin}/api/auth/oauth2/authorize?${new URLSearchParams({
+    client_id, redirect_uri, response_type: 'code', scope: 'openid offline_access', state: 's', resource: `${origin}/mcp`,
+    code_challenge: createHash('sha256').update(verifier).digest('base64url'), code_challenge_method: 'S256',
+  })}`, { headers: { cookie } })
+  const consent = new URL(authorize.headers.get('location')!, origin)
+  expect(consent.pathname).toBe('/connect')
+  const accepted = await post('/api/auth/oauth2/consent', { accept: true, oauth_query: consent.search.slice(1) }, { cookie })
+  const { url } = await accepted.json()
+  const token = await app.request(`${origin}/api/auth/oauth2/token`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      grant_type: 'authorization_code', code: new URL(url).searchParams.get('code')!, redirect_uri, client_id,
+      code_verifier: verifier, resource: `${origin}/mcp`,
+    }),
+  })
+  return (await token.json()).access_token as string
+}
+
+/** Everything any assistant is sent, so the leak test can search all of it. */
+const received: string[] = []
+
+async function assistant(token: string) {
+  const client = new Client({ name: 'test', version: '1' })
+  await client.connect(new StreamableHTTPClientTransport(new URL(`${origin}/mcp`), {
+    requestInit: { headers: { authorization: `Bearer ${token}` } },
+    fetch: async (url, init) => {
+      const response = await app.request(String(url), init as RequestInit)
+      received.push(await response.clone().text())
+      return response
+    },
+  }))
+  const call = async (name: string, args: Record<string, unknown> = {}) => {
+    const result: any = await client.callTool({ name, arguments: args })
+    if (result.isError) throw new Error(result.content[0].text)
+    try { return JSON.parse(result.content[0].text) } catch { return { ...result.structuredContent, text: result.content[0].text } }
+  }
+  return { client, call }
+}
+
+const members = [
+  { name: 'Mabel Stroud', address: '424 Birch St', phone: '555-0126', lon: -84.19 },
+  { name: 'Harold Bright', address: '524 Alder St', phone: '555-0102', lon: -84.05 },
+  { name: 'Nora Whitfield', address: '77 Secret Ln', phone: '555-0177', lon: -84.12, hidden: true },
+]
+const secrets = [...members.flatMap(({ name, address, phone }) => [name, ...name.split(' '), address, phone]),
+  'Hip surgery', 'Whitfield family funeral', 'Dayton', '45402', '84.19']
+
+let it: Awaited<ReturnType<typeof makeChurch>>
+let ids: string[]
+let token: string
+
+beforeAll(async () => {
+  it = await makeChurch()
+  const { pastor } = it.as
+  const phoneField = (await pastor('listFields')).find((f: any) => f.name === 'Phone').id
+  ids = []
+  for (const { name, address, phone, lon, hidden } of members) {
+    const { id } = await pastor('savePerson', {
+      name, status: 'member', answers: { [phoneField]: phone }, addressHidden: hidden,
+      address: { address, city: 'Dayton', state: 'OH', zip: '45402' },
+    })
+    await pastor('updateHouse', { id: (await pastor('getPerson', { id })).houses[0].id, location: { lon, lat: 39.76 } })
+    ids.push(id)
+  }
+  await pastor('addNote', { personId: ids[0], body: 'Hip surgery in April' })
+  for (let week = 1; week <= 26; week++) {
+    const { id } = await pastor('saveGathering', { name: week === 4 ? 'Whitfield family funeral' : 'Sunday', startsAt: days(-7 * week) })
+    // Mabel comes every week until lately, then about half. Harold stopped 5 weeks ago. Nora always comes.
+    const here = [week > 13 || week % 2 === 0, week > 5, true]
+    for (const [i, present] of here.entries())
+      if (present) await pastor('markAttendance', { gatheringId: id, personId: ids[i], present })
+  }
+  token = await connect(it.pastor.cookie)
+})
+
+test('needs a token, and a church that allows assistants', async () => {
+  expect((await app.request(`${origin}/mcp`, { method: 'POST', body: '{}' })).status).toBe(401)
+  await expect(assistant(token)).rejects.toThrow()
+  await it.as.pastor('allowAssistants', { allow: true })
+  const { client } = await assistant(token)
+  expect((await client.listTools()).tools.map((t) => t.name).sort())
+    .toEqual(['attendance_totals', 'book_visits', 'list_people', 'show_people', 'suggest', 'travel_times'])
+})
+
+test('users cannot register connected apps by hand', async () => {
+  const body = { redirect_uris: ['https://evil.example/callback'], token_endpoint_auth_method: 'none' }
+  for (const path of ['register', 'create-client'])
+    expect((await post(`/api/auth/oauth2/${path}`, body, { cookie: it.pastor.cookie })).ok).toBe(false)
+})
+
+test('a session token for the app does not work here', async () => {
+  await expect(assistant(it.pastor.token)).rejects.toThrow()
+})
+
+describe('with assistants on', () => {
+  test('spots who is slipping and books a visit without a name', async () => {
+    const { call } = await assistant(token)
+    const slipping = await call('list_people', { slippingOnly: true })
+    expect(slipping).toHaveLength(2)
+    const mabel = slipping.find((p: any) => p.weeksAway < 4)
+    expect(mabel).toMatchObject({ recent: 'about half', before: 'most weeks', handled: false })
+    const [away] = await call('list_people', { minWeeksAway: 4 })
+    expect(away.weeksAway).toBeGreaterThan(3)
+
+    const everyone = (await call('list_people')).map((p: any) => p.ticket)
+    expect(everyone).toHaveLength(3)
+    const times = await call('travel_times', { tickets: everyone })
+    expect(times).toHaveLength(1)
+    expect(times[0].minutes % 5).toBe(0)
+
+    const booked = await call('book_visits', { visits: [{ ticket: mabel.ticket, startsAt: '2030-05-20T14:00:00-04:00' }] })
+    expect(booked.url).toBe(`${origin}/visits`)
+    expect(await it.as.pastor('listVisits')).toMatchObject([{ name: 'Mabel Stroud', startsAt: '2030-05-20T18:00:00.000Z' }])
+    expect((await call('list_people')).map((p: any) => p.ticket)).not.toContain(mabel.ticket)
+  })
+
+  test('suggestions wait for the user, who sees the names', async () => {
+    const { call } = await assistant(token)
+    const { ticket } = (await call('list_people', { minWeeksAway: 4 }))[0]
+    const { url } = await call('suggest', { action: 'visit', tickets: [ticket], reason: 'Stopped coming five weeks ago' })
+    const batchId = url.split('/').at(-1)
+    const [suggestion] = await it.as.pastor('listSuggestions')
+    expect(suggestion).toMatchObject({ batchId, action: 'visit', people: [{ name: 'Harold Bright' }] })
+    expect(await it.as.admin('listSuggestions')).toEqual([])
+    await it.as.pastor('settleSuggestions', { ids: suggestion.people.map((p: any) => p.id) })
+    expect(await it.as.pastor('listSuggestions')).toEqual([])
+
+    const shown = await call('show_people', { tickets: [ticket] })
+    expect(await it.as.pastor('listSuggestions')).toEqual([])
+    expect(await it.as.pastor('listSuggestions', { batchId: shown.url.split('/').at(-1) })).toMatchObject([{ action: 'look' }])
+  })
+
+  test('the panel frames our own page and nothing else', async () => {
+    const { client } = await assistant(token)
+    const { contents } = await client.readResource({ uri: 'ui://church-cards/panel' })
+    expect(contents[0]).toMatchObject({ mimeType: 'text/html;profile=mcp-app', _meta: { ui: { csp: { frameDomains: [origin] } } } })
+    for (const file of ['panel.js', 'app-with-deps.js']) expect((await app.request(`${origin}/panel/${file}`)).status).toBe(200)
+  })
+
+  test('bad input explains itself without giving anything away', async () => {
+    const { call } = await assistant(token)
+    await expect(call('travel_times', { tickets: ['Mabel'] })).rejects.toThrow('Unknown or expired ticket')
+    await expect(call('suggest', { action: 'visit', tickets: [ids[0]], reason: 'x' })).rejects.toThrow('Unknown or expired ticket')
+    await expect(call('book_visits', { visits: [{ ticket: "P' or 1=1 --", startsAt: '2030-01-01T00:00:00Z' }] })).rejects.toThrow()
+  })
+
+  test('other roles cannot connect, and turning it off stops it', async () => {
+    const { cookie, token: session } = await signIn('worker@example.com')
+    await it.as.pastor('setStaff', { email: 'worker@example.com', name: 'Worker', roles: ['visitation', 'outreach'] })
+    expect(await caller(session, it.church)('churches')).toHaveLength(1)
+    await expect(assistant(await connect(cookie))).rejects.toThrow()
+    await it.as.pastor('allowAssistants', { allow: false })
+    await expect(assistant(token)).rejects.toThrow()
+  })
+
+  test('nothing any assistant received names, locates or describes a member', () => {
+    const everything = received.join('\n')
+    expect(everything).toContain('most weeks')
+    expect(secrets.filter((secret) => everything.includes(secret))).toEqual([])
+    expect(ids.filter((id) => everything.includes(id))).toEqual([])
+  })
+})
+
+test('the assistant login can read no tables directly', async () => {
+  for (const table of ['person', 'house', 'note', 'app_user', 'auth.session', 'suggestion'])
+    await expect(aiDb`select * from ${aiDb.unsafe(table)}`).rejects.toThrow('permission denied')
+  await expect(aiDb`select * from roster(${randomUUID()})`).rejects.toThrow('permission denied')
+})
