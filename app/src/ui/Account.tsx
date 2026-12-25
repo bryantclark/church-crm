@@ -41,11 +41,12 @@ export function AccountButton({ row }: { row?: boolean }) {
   const unsent = useUnsent()
   if (!church) return null
   const roleText = roles.map((role) => roleNames[role]).join(', ')
+  const label = `Account, ${church.name}, ${roleText}`
   return (
     <>
       {row ? (
         <Tap
-          aria-label="Account"
+          aria-label={label}
           onPress={() => setOpen(true)}
           style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10 }}
         >
@@ -58,7 +59,7 @@ export function AccountButton({ row }: { row?: boolean }) {
           </Grow>
         </Tap>
       ) : (
-        <Tap aria-label="Account" onPress={() => setOpen(true)}>
+        <Tap aria-label={label} onPress={() => setOpen(true)}>
           <Glass style={{ borderRadius: 22 }}>
             <Avatar name={church.name} size={44} />
           </Glass>

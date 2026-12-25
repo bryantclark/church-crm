@@ -23,11 +23,7 @@ export default function Visits() {
           render={(visit, first) => (
             <Item key={visit.id} first={first} style={{ flexWrap: 'wrap' }}>
               <Grow style={{ flexBasis: 200 }}>
-                <Link
-                  title={nameOf(visit.name)}
-                  onPress={() => router.push(`/person/${visit.personId}`)}
-                  style={{ minHeight: 30 }}
-                />
+                <Link title={nameOf(visit.name)} onPress={() => router.push(`/person/${visit.personId}`)} />
                 <T as="small">
                   {lead && `${visit.visitor}. `}
                   {visit.startsAt ? dayTime(visit.startsAt) : 'No time yet'}

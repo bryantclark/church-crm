@@ -14,11 +14,14 @@ const text = StyleSheet.create({
 })
 const weights: Record<keyof typeof text, Weight> = { h1: 700, h2: 600, h3: 600, name: 600, body: 400, small: 400 }
 
+/** The text styles that are headings, with the level screen readers announce. */
+const levels: Partial<Record<keyof typeof text, number>> = { h1: 1, h2: 2, h3: 2 }
+
 type TProps = TextProps & { as?: keyof typeof text; weight?: Weight; tone?: string; size?: number }
 
 export const T = ({ as = 'body', weight = weights[as], tone, size, style, ...props }: TProps) => (
   <Text
-    role={as === 'h1' || as === 'h2' || as === 'h3' ? 'heading' : undefined}
+    {...(levels[as] && { role: 'heading', 'aria-level': levels[as] })}
     {...props}
     style={[
       { color: color.ink },

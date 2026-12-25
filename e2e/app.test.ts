@@ -193,7 +193,7 @@ test.concurrent('signing out mid-outing warns, then leaves nothing for the next 
   await stand(page, houseAt(0))
   await see(page, /Marked visited at/)
   await page.goto(world.url)
-  await button(page, 'Account').click()
+  await button(page, /^Account/).click()
   await button(page, 'Sign out and lose 1 unsent visit').click()
   await page.getByLabel('Your email').waitFor()
   expect(await page.evaluate(() => localStorage.getItem('outing'))).toBeNull()
@@ -247,7 +247,7 @@ test.concurrent('a typed birthday and an unclear number are handled', async ({ e
 test.concurrent('the pastor sees the app as someone else', async ({ expect }) => {
   const page = await open('samuel@example.com', '/', computer)
   await see(page, 'Thomas Adeyemi')
-  await button(page, 'Account').click()
+  await button(page, /^Account/).click()
   await page.getByRole('dialog').getByText('Outreach').click()
   await see(page, 'Viewing as Outreach')
   expect(await page.getByRole('link', { name: 'People' }).count()).toBe(0)
