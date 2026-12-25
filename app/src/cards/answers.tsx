@@ -100,7 +100,7 @@ function DateAnswer({ name, value, onChange }: DateAnswerProps) {
     </Row>
   ) : (
     <Label title={name}>
-      <Chip title="Pick a date" onPress={() => onChange(isoDay(new Date()))} />
+      <Chip title="Pick a date" style={{ backgroundColor: color.tint }} onPress={() => onChange(isoDay(new Date()))} />
     </Label>
   )
 }

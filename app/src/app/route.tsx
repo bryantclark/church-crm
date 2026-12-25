@@ -80,20 +80,11 @@ function Plan({ first, start, visits }: { first: string[]; start?: Point; visits
                 {stops.indexOf(stop) + 1}
               </T>
               <Grow style={{ flexBasis: 150 }}>
-                <Link
-                  title={nameOf(stop.name)}
-                  tone={color.ink}
-                  onPress={() => router.push(`/person/${stop.id}`)}
-                  style={{ minHeight: 28 }}
-                />
+                <Link title={nameOf(stop.name)} tone={color.ink} onPress={() => router.push(`/person/${stop.id}`)} />
                 <T as="small">{stop.address}</T>
               </Grow>
               <Stack gap={0} style={{ alignItems: 'flex-end' }}>
-                <Link
-                  title="Directions"
-                  onPress={() => void Linking.openURL(directions(stop))}
-                  style={{ minHeight: 36 }}
-                />
+                <Link title="Directions" onPress={() => void Linking.openURL(directions(stop))} />
                 {visit ? (
                   <Link
                     title="Visited"
@@ -101,14 +92,12 @@ function Plan({ first, start, visits }: { first: string[]; start?: Point; visits
                       complete.mutate({ id: visit.id })
                       setChosen(chosen.filter((id) => id !== stop.id))
                     }}
-                    style={{ minHeight: 36 }}
                   />
                 ) : (
                   <Link
                     title="Leave out"
                     tone={color.soft}
                     onPress={() => setChosen(chosen.filter((id) => id !== stop.id))}
-                    style={{ minHeight: 36 }}
                   />
                 )}
               </Stack>

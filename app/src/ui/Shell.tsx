@@ -47,7 +47,7 @@ export function Shell({ children }: { children: ReactNode }) {
           </ScrollView>
           <AccountButton row />
         </Glass>
-        <View style={{ flex: 1, minWidth: 0 }}>
+        <View role="main" style={{ flex: 1, minWidth: 0 }}>
           {viewAs && (
             <View style={{ paddingHorizontal: 24, paddingTop: 8 }}>
               <PreviewBar />
@@ -64,7 +64,9 @@ export function Shell({ children }: { children: ReactNode }) {
   const current = items.some((item) => item.path === here) ? here : more.path
   return (
     <View style={{ flex: 1 }}>
-      {children}
+      <View role="main" style={{ flex: 1 }}>
+        {children}
+      </View>
       {viewAs && (
         <View style={{ position: 'absolute', left: 16, right: 16, top: top + 4 }}>
           <PreviewBar />

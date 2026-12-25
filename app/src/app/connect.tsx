@@ -7,11 +7,10 @@ import { Centered } from '../ui/Centered'
 
 const query = Platform.OS === 'web' ? window.location.search.slice(1) : ''
 
-/** Where the assistant's key will be sent. An assistant could make up its name, but not this. */
-const site = new URL(new URLSearchParams(query).get('redirect_uri') ?? 'https://unknown').hostname
-
 /** Asks a pastor or admin before an assistant such as Claude connects. */
 export default function Connect() {
+  // Where its key will be sent. An assistant could make up its name, but not this.
+  const site = new URL(new URLSearchParams(query).get('redirect_uri') ?? 'https://unknown').hostname
   const { data: churches = [] } = useAction('churches')
   const led = churches.filter(({ roles }) => roles.includes('pastor') || roles.includes('admin'))
   const church = led.find(({ assistants }) => assistants)
