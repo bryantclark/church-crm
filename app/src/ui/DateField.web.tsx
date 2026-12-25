@@ -1,7 +1,6 @@
 import { useState } from 'react'
-import { StyleSheet } from 'react-native'
-import { Label, styles } from './basics'
 import type { DateFieldProps } from './DateField'
+import { Label, inputStyle } from './inputs'
 
 const two = (n: number) => String(n).padStart(2, '0')
 
@@ -21,7 +20,7 @@ export function DateField({ title, mode, value, onChange }: DateFieldProps) {
     else next.setHours(a, b, 0, 0)
     onChange(next)
   }
-  const { paddingHorizontal, paddingVertical, ...look } = StyleSheet.flatten(styles.input)!
+  const { paddingHorizontal, paddingVertical, ...look } = inputStyle
   return (
     <Label title={title} style={{ flex: 1 }}>
       <input

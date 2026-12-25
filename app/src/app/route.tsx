@@ -4,27 +4,27 @@ import { Linking } from 'react-native'
 import { PeoplePicker } from '../cards/People'
 import { useAction, useChange } from '../lib/api'
 import { nameOf, plural } from '../lib/format'
+import { pointOf, type Point } from '../lib/place'
 import { Grow, Item, Link, List, Notice, Panel, Problem, Screen, Stack, T, color } from '../ui'
 import { MapStage } from '../ui/MapStage'
 
-const directions = ({ lon, lat }: { lon: number; lat: number }) =>
-  `https://www.google.com/maps/dir/?api=1&destination=${lat},${lon}`
+const directions = ({ lon, lat }: Point) => `https://www.google.com/maps/dir/?api=1&destination=${lat},${lon}`
 
 export default function RoutePage() {
   const { people } = useLocalSearchParams<{ people?: string }>()
   const { data: visits } = useAction('listVisits')
   const { data: church } = useAction('getChurch')
-  if (!visits || !church)
+  if (!visits || !church) {
     return (
       <Screen title="Visit route" back>
         {null}
       </Screen>
     )
-  const start = church.lon !== null && church.lat !== null ? { lon: church.lon, lat: church.lat } : undefined
+  }
   return (
     <Plan
       key={people}
-      start={start}
+      start={pointOf(church)}
       visits={visits}
       first={people ? people.split(',') : [...new Set(visits.map(({ personId }) => personId))]}
     />
@@ -37,7 +37,7 @@ function Plan({
   visits,
 }: {
   first: string[]
-  start?: { lon: number; lat: number }
+  start?: Point
   visits: { id: string; personId: string }[]
 }) {
   const [chosen, setChosen] = useState(first)

@@ -7,14 +7,15 @@ export async function pickText(): Promise<string | null> {
   const { assets } = await DocumentPicker.getDocumentAsync({
     type: ['text/csv', 'text/comma-separated-values', 'text/plain'],
   })
-  return assets?.[0] ? new File(assets[0].uri).text() : null
+  const [picked] = assets ?? []
+  return picked ? new File(picked.uri).text() : null
 }
 
 /** Offers a file through the phone's share sheet, then deletes the copy. */
 export async function saveText(name: string, text: string) {
   const file = new File(Paths.cache, name)
   file.create({ overwrite: true })
-  file.write(text)
+  await file.write(text)
   await Sharing.shareAsync(file.uri)
   file.delete()
 }

@@ -13,7 +13,7 @@ export default function Connect() {
   const led = churches.filter(({ roles }) => roles.includes('pastor') || roles.includes('admin'))
   const church = led.find(({ assistants }) => assistants)
   const answer = useMutation({
-    mutationFn: (accept: boolean) => post('/api/auth/oauth2/consent', { accept, oauth_query: query }),
+    mutationFn: (accept: boolean) => post<{ url: string }>('/api/auth/oauth2/consent', { accept, oauth_query: query }),
     onSuccess: ({ result }) => {
       window.location.href = result.url
     },

@@ -5,6 +5,8 @@ import { Linking, Platform, View } from 'react-native'
 import { AddressField } from '../cards/AddressField'
 import { call, useAction, useChange } from '../lib/api'
 import { saveText } from '../lib/files'
+import { isoDay } from '../lib/format'
+import { pointOf } from '../lib/place'
 import { useMe } from '../lib/roles'
 import { useSession } from '../lib/session'
 import { toSheet } from '../lib/spreadsheet'
@@ -40,7 +42,7 @@ function Church() {
   const [moving, setMoving] = useState(false)
   const save = useChange('saveChurch')
   if (!church) return null
-  const pin = church.lon !== null && church.lat !== null ? { lon: church.lon, lat: church.lat } : null
+  const pin = pointOf(church)
   return (
     <Panel>
       <View style={{ padding: 20, gap: 14 }}>
@@ -90,30 +92,27 @@ function Calendar() {
   const { data: calendar, error } = useAction('getCalendar')
   const reset = useChange('resetCalendar')
   if (!calendar) return <Problem error={error} />
+  const { google, googleUrl, feedUrl } = calendar
   return (
     <Panel pad>
       <T as="h2">Your calendar</T>
       <T>Visits with a time show up in your calendar, with the real name and address.</T>
-      {calendar.google && <Done>Google Calendar is connected</Done>}
+      {google && <Done>Google Calendar is connected</Done>}
       <Row wrap gap={8}>
-        {!calendar.google && calendar.googleUrl && (
-          <Button
-            kind="main"
-            title="Connect Google Calendar"
-            onPress={() => void Linking.openURL(calendar.googleUrl!)}
-          />
+        {!google && googleUrl && (
+          <Button kind="main" title="Connect Google Calendar" onPress={() => void Linking.openURL(googleUrl)} />
         )}
         <Button
           title="Add to Apple Calendar"
-          onPress={() => void Linking.openURL(calendar.feedUrl.replace(/^https?/, 'webcal'))}
+          onPress={() => void Linking.openURL(feedUrl.replace(/^https?/, 'webcal'))}
         />
       </Row>
       <T as="small">For Outlook and other calendars, subscribe to this private address:</T>
       <T as="small" selectable>
-        {calendar.feedUrl}
+        {feedUrl}
       </T>
       <T as="small">Anyone with the address can see your visits. If it gets out, make a new one.</T>
-      <Link title="Make a new address and disconnect" onPress={() => reset.mutate(undefined)} />
+      <Link title="Make a new address and disconnect" onPress={() => reset.mutate()} />
       <Problem error={reset.error} />
     </Panel>
   )
@@ -163,7 +162,7 @@ function Data() {
   const save = useMutation({
     mutationFn: async (kind: 'sheet' | 'everything') => {
       const everything = await call('exportAll')
-      const today = new Date().toLocaleDateString('en-CA')
+      const today = isoDay(new Date())
       await (kind === 'sheet'
         ? saveText(`people-${today}.csv`, toSheet(everything))
         : saveText(`church-cards-${today}.json`, JSON.stringify(everything, null, 2)))

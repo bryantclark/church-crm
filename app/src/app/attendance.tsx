@@ -12,7 +12,6 @@ import {
   DateField,
   Field,
   Grow,
-  Link,
   Panel,
   Problem,
   Row,
@@ -34,13 +33,14 @@ export default function Attendance() {
   const [chosen, setChosen] = useState<string>()
   const [adding, setAdding] = useState(false)
   const gathering = gatherings?.find(({ id }) => id === chosen) ?? gatherings?.[0]
-  if (isPending || error)
+  if (isPending || error) {
     return (
       <Screen title="Attendance">
         <Problem error={error} />
       </Screen>
     )
-  if (adding || (!gathering && lead))
+  }
+  if (adding || (!gathering && lead)) {
     return (
       <Screen title="Attendance" width={560}>
         <NewGathering
@@ -53,7 +53,8 @@ export default function Attendance() {
         />
       </Screen>
     )
-  if (!gathering)
+  }
+  if (!gathering) {
     return (
       <Screen title="Attendance">
         <Panel pad>
@@ -61,6 +62,7 @@ export default function Attendance() {
         </Panel>
       </Screen>
     )
+  }
   return (
     <Roster
       key={gathering.id}
@@ -122,7 +124,6 @@ function NewGathering({
 }
 
 function Roster({ gathering, picker }: { gathering: Output<'listGatherings'>[number]; picker: React.ReactNode }) {
-  const { lead } = useMe()
   const wide = useWide()
   const [text, setText] = useState('')
   const [adding, setAdding] = useState(false)
@@ -136,8 +137,8 @@ function Roster({ gathering, picker }: { gathering: Output<'listGatherings'>[num
   const mark = useMutation({
     mutationFn: ({ id: personId, present }: Person) => call('markAttendance', { gatheringId, personId, present }),
     networkMode: 'always',
-    retry: (_, error) => {
-      const noSignal = !(error instanceof ApiError)
+    retry: (_, reason) => {
+      const noSignal = !(reason instanceof ApiError)
       setOffline(noSignal)
       return noSignal
     },
@@ -158,49 +159,10 @@ function Roster({ gathering, picker }: { gathering: Output<'listGatherings'>[num
     setText('')
   })
 
-  const here = people.filter(({ present }) => present).length
   const found = people.filter((person) => matches(text, nameOf(person.name)))
-  const missing = people.filter(({ usual, present }) => usual && !present)
-  const tiles = (title: string, group: Person[]) =>
-    group.length > 0 && (
-      <Stack gap={10}>
-        <T as="h3">{title}</T>
-        <Row wrap gap={10}>
-          {group.map((person) => (
-            <Tile
-              key={person.id}
-              person={person}
-              onPress={() => mark.mutate({ ...person, present: !person.present })}
-            />
-          ))}
-          {/* Empty tiles keep the last row the same width as the others. */}
-          {Array.from({ length: 6 }, (_, index) => (
-            <View key={index} style={{ flexGrow: 1, flexBasis: 160, maxWidth: 260 }} />
-          ))}
-        </Row>
-      </Stack>
-    )
+  const onPress = (person: Person) => mark.mutate({ ...person, present: !person.present })
 
-  if (finished)
-    return (
-      <Screen title="Attendance" width={720}>
-        <Panel pad>
-          <CircleCheckBig size={32} color={color.blue} />
-          <T as="h2">{plural(here, 'person', 'people')} here</T>
-          {missing.length > 0 && (
-            <>
-              <T>
-                {plural(missing.length, 'person who usually comes wasn’t', 'people who usually come weren’t')} marked.
-              </T>
-              <T tone={color.soft}>{missing.map((person) => nameOf(person.name)).join(', ')}</T>
-            </>
-          )}
-          {offline && <T tone={color.soft}>No signal. Keep the app open and it will finish saving by itself.</T>}
-          {lead && <Button kind="main" title="See who needs a follow up" onPress={() => router.push('/followup')} />}
-          <Button title="Mark someone else" onPress={() => setFinished(false)} />
-        </Panel>
-      </Screen>
-    )
+  if (finished) return <Summary people={people} offline={offline} onBack={() => setFinished(false)} />
   return (
     <Screen title="Attendance" footer={<Button kind="main" big title="Done" onPress={() => setFinished(true)} />}>
       <Panel pad>
@@ -209,7 +171,7 @@ function Roster({ gathering, picker }: { gathering: Output<'listGatherings'>[num
         </Row>
         <Row style={{ alignItems: 'baseline' }} gap={8}>
           <T weight={700} size={40} tone={color.blue} aria-live="polite">
-            {here}
+            {people.filter(({ present }) => present).length}
           </T>
           <T as="small">here</T>
           {offline && <T as="small">No signal. Marks will save when it returns.</T>}
@@ -219,14 +181,8 @@ function Roster({ gathering, picker }: { gathering: Output<'listGatherings'>[num
         <SearchBox label="Find a name" value={text} onChangeText={setText} style={wide && { maxWidth: 380 }} />
       </Row>
       <Problem error={error ?? mark.error ?? add.error} />
-      {tiles(
-        'Usually here',
-        found.filter(({ usual }) => usual),
-      )}
-      {tiles(
-        'Everyone else',
-        found.filter(({ usual }) => !usual),
-      )}
+      <Tiles title="Usually here" people={found.filter(({ usual }) => usual)} onPress={onPress} />
+      <Tiles title="Everyone else" people={found.filter(({ usual }) => !usual)} onPress={onPress} />
       {!found.length && !!text && <T>No one by that name yet.</T>}
       {adding ? (
         <Panel pad>
@@ -256,6 +212,51 @@ function Roster({ gathering, picker }: { gathering: Output<'listGatherings'>[num
     </Screen>
   )
 }
+
+type SummaryProps = { people: Person[]; offline: boolean; onBack: () => void }
+
+function Summary({ people, offline, onBack }: SummaryProps) {
+  const { lead } = useMe()
+  const here = people.filter(({ present }) => present).length
+  const missing = people.filter(({ usual, present }) => usual && !present)
+  return (
+    <Screen title="Attendance" width={720}>
+      <Panel pad>
+        <CircleCheckBig size={32} color={color.blue} />
+        <T as="h2">{plural(here, 'person', 'people')} here</T>
+        {missing.length > 0 && (
+          <>
+            <T>
+              {plural(missing.length, 'person who usually comes wasn’t', 'people who usually come weren’t')} marked.
+            </T>
+            <T tone={color.soft}>{missing.map((person) => nameOf(person.name)).join(', ')}</T>
+          </>
+        )}
+        {offline && <T tone={color.soft}>No signal. Keep the app open and it will finish saving by itself.</T>}
+        {lead && <Button kind="main" title="See who needs a follow up" onPress={() => router.push('/followup')} />}
+        <Button title="Mark someone else" onPress={onBack} />
+      </Panel>
+    </Screen>
+  )
+}
+
+type TilesProps = { title: string; people: Person[]; onPress: (person: Person) => void }
+
+const Tiles = ({ title, people, onPress }: TilesProps) =>
+  people.length > 0 && (
+    <Stack gap={10}>
+      <T as="h3">{title}</T>
+      <Row wrap gap={10}>
+        {people.map((person) => (
+          <Tile key={person.id} person={person} onPress={() => onPress(person)} />
+        ))}
+        {/* Empty tiles keep the last row the same width as the others. */}
+        {Array.from({ length: 6 }, (_, index) => (
+          <View key={index} style={{ flexGrow: 1, flexBasis: 160, maxWidth: 260 }} />
+        ))}
+      </Row>
+    </Stack>
+  )
 
 const Tile = ({ person: { name, present }, onPress }: { person: Person; onPress: () => void }) => (
   <Tap

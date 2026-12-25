@@ -13,6 +13,10 @@ export const resultNames: Record<VisitResult, string> = {
   do_not_return: 'Do not return',
 }
 
+/** The names in a table such as the ones above, in order. */
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Every table passed in lists exactly its keys.
+export const keysOf = <K extends string>(table: Record<K, unknown>) => Object.keys(table) as K[]
+
 export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 export const nameOf = (name: string | null) => name ?? 'Unnamed'
 export const initials = (name: string | null) =>
@@ -28,7 +32,7 @@ export const toggle = <T>(list: T[], item: T) =>
 
 /** "1,200" and "$1,200" as 1200, or null when it is not a number. */
 export function toNumber(text: string) {
-  const number = Number(text.replace(/[$,\s]/g, '') || NaN)
+  const number = Number(text.replaceAll(/[$,\s]/g, '') || NaN)
   return Number.isFinite(number) ? number : null
 }
 
@@ -37,6 +41,8 @@ const formatter = (options: Intl.DateTimeFormatOptions) => {
   const format = new Intl.DateTimeFormat('en-US', options)
   return (at: When) => format.format(new Date(at))
 }
+/** The local day as 2027-05-20, which is how dates are saved. */
+export const isoDay = (date: Date) => date.toLocaleDateString('en-CA')
 export const day = formatter({ month: 'long', day: 'numeric', year: 'numeric' })
 export const shortDay = formatter({ weekday: 'short', month: 'short', day: 'numeric' })
 export const time = formatter({ hour: 'numeric', minute: '2-digit' })
@@ -47,9 +53,3 @@ export const dayTime = formatter({
   hour: 'numeric',
   minute: '2-digit',
 })
-
-/** "424 Birch St" as "424" and "Birch St". */
-export function splitAddress(address: string) {
-  const [, number = '', street = address] = /^(\d\S*)\s+(.+)$/.exec(address) ?? []
-  return { number, street }
-}

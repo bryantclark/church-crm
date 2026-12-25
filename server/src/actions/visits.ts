@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { action, one } from '../action.ts'
+import { action, one, moment } from '../action.ts'
 import { syncCalendar } from '../calendar.ts'
 import { point, roadMiles, shortest, type Point } from '../route.ts'
 import type { Status } from './people.ts'
@@ -32,7 +32,7 @@ export const listVisits = action(
 )
 
 export const assignVisit = action(
-  z.object({ personId: z.uuid(), userId: z.uuid(), startsAt: z.coerce.date().optional() }),
+  z.object({ personId: z.uuid(), userId: z.uuid(), startsAt: moment.optional() }),
   async (sql, { startsAt = null, ...visit }) => {
     await sql`insert into assignment ${sql({ ...visit, startsAt })}
       on conflict (person_id, user_id) where completed_at is null do update set starts_at = coalesce(excluded.starts_at, assignment.starts_at)`

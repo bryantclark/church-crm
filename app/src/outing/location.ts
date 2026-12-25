@@ -3,18 +3,24 @@ import * as TaskManager from 'expo-task-manager'
 import type { Sample } from './track'
 
 const task = 'outing'
-let listener: ((sample: Sample) => void) | null = null
+type Listener = (sample: Sample) => void
+let listener: Listener | null = null
 
-TaskManager.defineTask<{ locations: Location.LocationObject[] }>(task, async ({ data }) => {
-  for (const { coords, timestamp } of data?.locations ?? [])
+TaskManager.defineTask<{ locations: Location.LocationObject[] }>(task, ({ data }) => {
+  // Expo's types leave out that nothing is passed when an update fails.
+  const { locations = [] } = (data as Partial<typeof data> | undefined) ?? {}
+  for (const { coords, timestamp } of locations) {
     listener?.({ lon: coords.longitude, lat: coords.latitude, accuracy: coords.accuracy ?? 100, at: timestamp })
+  }
+  return Promise.resolve()
 })
 
 /** Follows the phone's location, also with the screen off, until aborted. Fails when the user does not allow it. */
-export async function follow(onSample: (sample: Sample) => void, signal: AbortSignal) {
+export async function follow(onSample: Listener, signal: AbortSignal) {
   const { granted } = await Location.requestForegroundPermissionsAsync()
-  if (!granted)
+  if (!granted) {
     throw new Error('Turn on location for Church Cards in your phone’s settings, or mark houses by tapping them.')
+  }
   if (signal.aborted) return
   listener = onSample
   await Location.startLocationUpdatesAsync(task, {
@@ -30,14 +36,18 @@ export async function follow(onSample: (sample: Sample) => void, signal: AbortSi
     },
   })
   const stop = () => {
-    if (listener === onSample) listener = null
-    if (!listener) void Location.stopLocationUpdatesAsync(task)
+    if (listener !== onSample) return
+    listener = null
+    void Location.stopLocationUpdatesAsync(task)
   }
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- It can be aborted while starting.
   if (signal.aborted) stop()
   else signal.addEventListener('abort', stop)
 }
 
-// Stop tracking left over from a time the app was closed mid-outing.
-void Location.hasStartedLocationUpdatesAsync(task).then((started) => {
-  if (started && !listener) void Location.stopLocationUpdatesAsync(task)
-})
+/** Stops tracking left over from a time the app was closed mid-outing. */
+async function stopLeftover() {
+  const started = await Location.hasStartedLocationUpdatesAsync(task)
+  if (started && !listener) await Location.stopLocationUpdatesAsync(task)
+}
+void stopLeftover()

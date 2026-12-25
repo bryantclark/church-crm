@@ -2,10 +2,12 @@ import { z } from 'zod'
 import type { Sql } from '../db.ts'
 import type { Field } from './fields.ts'
 
-export type Answer = Pick<Field, 'id' | 'name' | 'type' | 'options' | 'visibleTo'> & { value: unknown }
+const answer = z.union([z.string(), z.number(), z.boolean(), z.array(z.string())]).nullable()
+export type AnswerValue = z.infer<typeof answer>
+export type Answer = Pick<Field, 'id' | 'name' | 'type' | 'options' | 'visibleTo'> & { value: AnswerValue }
 
 /** Answers by field. An empty one removes the answer. */
-export const answersInput = z.record(z.uuid(), z.json())
+export const answersInput = z.record(z.uuid(), answer)
 
 type Card = 'person' | 'house' | 'outing'
 

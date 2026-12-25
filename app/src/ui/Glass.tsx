@@ -7,12 +7,13 @@ const shadow = '0 10px 32px rgba(18, 64, 127, .16), 0 1px 3px rgba(18, 64, 127, 
 
 /** Apple's own glass where the phone has it, and a close match everywhere else. */
 export function Glass({ style, children, ...props }: ViewProps) {
-  if (liquid)
+  if (liquid) {
     return (
       <GlassView {...props} style={style}>
         {children}
       </GlassView>
     )
+  }
   const { borderRadius = 24 } = StyleSheet.flatten(style) ?? {}
   return (
     <View

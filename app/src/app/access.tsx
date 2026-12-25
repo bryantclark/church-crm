@@ -2,12 +2,12 @@ import type { Role } from '@church-cards/server/actions'
 import { Plus } from 'lucide-react-native'
 import { useState } from 'react'
 import { useAction, useChange } from '../lib/api'
-import { dayTime, nameOf, toggle } from '../lib/format'
+import { dayTime, keysOf, nameOf, toggle } from '../lib/format'
 import { roleNames, roleSees, useMe } from '../lib/roles'
 import { Button, Chip, Field, Grow, Item, Link, List, Panel, Problem, Row, Screen, Stack, T, color } from '../ui'
 import { viewAs } from '../ui/Account'
 
-const roles = Object.keys(roleNames) as Role[]
+const roles = keysOf(roleNames)
 const did: Record<string, string> = {
   open: 'opened a card',
   export: 'exported everything',

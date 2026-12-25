@@ -1,4 +1,4 @@
-import type { Point } from '../ui/map/layers'
+import type { Point } from '../lib/place'
 
 export type Sample = Point & { accuracy: number; at: number }
 
@@ -11,7 +11,7 @@ const drift = 8
 /** Meters between one stop and the next. Less than this is the same stop with a wandering signal. */
 const apart = 10
 
-export const meters = (a: Point, b: Point) => {
+const meters = (a: Point, b: Point) => {
   const north = (b.lat - a.lat) * 111_320
   const east = (b.lon - a.lon) * 111_320 * Math.cos((a.lat * Math.PI) / 180)
   return Math.hypot(north, east)
@@ -26,7 +26,7 @@ const average = (samples: Sample[]): Point => {
 }
 
 export const nearest = <H extends Point>(houses: H[], to: Point) =>
-  houses.map((house) => ({ house, away: meters(house, to) })).sort((a, b) => a.away - b.away)
+  houses.map((house) => ({ house, away: meters(house, to) })).toSorted((a, b) => a.away - b.away)
 
 /**
  * Watches a walk and names each house where the volunteer stops. The walk itself is never kept.
@@ -40,7 +40,8 @@ export class Tracker<H extends Point & { id: string }> {
   add(sample: Sample, houses: H[]): H | null {
     if (sample.accuracy > 35) return null
     this.#recent = [...this.#recent.filter(({ at }) => sample.at - at <= stay * 1000), sample]
-    if (sample.at - this.#recent[0]!.at < stay * 850 || this.#recent.length < 4) return null
+    const [first = sample] = this.#recent
+    if (sample.at - first.at < stay * 850 || this.#recent.length < 4) return null
 
     const half = this.#recent.length >> 1
     const here = average(this.#recent)

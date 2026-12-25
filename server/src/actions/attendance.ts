@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { action, one } from '../action.ts'
+import { action, one, moment } from '../action.ts'
 
 export type Gathering = { id: string; name: string; startsAt: Date; count: number }
 
@@ -12,7 +12,7 @@ export const listGatherings = action(
 )
 
 export const saveGathering = action(
-  z.object({ id: z.uuid().optional(), name: z.string().trim().min(1), startsAt: z.coerce.date() }),
+  z.object({ id: z.uuid().optional(), name: z.string().trim().min(1), startsAt: moment }),
   async (sql, { id, ...gathering }) =>
     one(
       id

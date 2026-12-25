@@ -106,7 +106,11 @@
     "unicorn/no-array-callback-reference": "off",
     "no-warning-comments": "error",
     "vitest/no-conditional-in-test": "off",
-    "import/namespace": "off"
+    "import/namespace": "off",
+    "react/exhaustive-effect-dependencies": "off",
+    "unicorn/no-useless-undefined": "off",
+    "unicorn/prefer-top-level-await": "off",
+    "one-var": ["error", "never"]
   },
   "overrides": [
     {
@@ -114,7 +118,14 @@
       "rules": {
         "max-lines-per-function": "off",
         "typescript/require-await": "off",
-        "typescript/no-unsafe-type-assertion": "off"
+        "typescript/no-unsafe-type-assertion": "off",
+        "vitest/expect-expect": [
+          "error",
+          {
+            "assertFunctionNames": ["expect", "see"]
+          }
+        ],
+        "typescript/consistent-type-definitions": "off"
       }
     }
   ]

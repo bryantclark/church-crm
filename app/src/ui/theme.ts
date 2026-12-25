@@ -24,7 +24,7 @@ export const status = {
 
 const web = Platform.OS === 'web'
 export const gradient = (value: string): ViewStyle =>
-  (web ? { backgroundImage: value } : { experimental_backgroundImage: value }) as ViewStyle
+  web ? { backgroundImage: value } : { experimental_backgroundImage: value }
 
 export const backdrop: ViewStyle = {
   backgroundColor: '#eaf2fb',

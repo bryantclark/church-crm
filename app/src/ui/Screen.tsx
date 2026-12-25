@@ -6,8 +6,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { pages, useMe } from '../lib/roles'
 import { useSession } from '../lib/session'
 import { AccountButton } from './Account'
-import { Grow, Row, T, Tap } from './basics'
+import { Tap } from './buttons'
 import { Glass } from './Glass'
+import { Grow, Row } from './layout'
+import { T } from './text'
 import { backdrop, color, useWide } from './theme'
 
 /** Room for the floating bar at the bottom of a phone. */
@@ -18,7 +20,7 @@ export function useDock() {
   return useWide() || !token || allowed.length < 2 ? bottom + 16 : bottom + 100
 }
 
-export const BackButton = ({ title = 'Back' }: { title?: string }) => (
+const BackButton = ({ title = 'Back' }: { title?: string }) => (
   <Tap onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} style={{ alignSelf: 'flex-start' }}>
     <Glass
       style={{
@@ -41,7 +43,9 @@ export const BackButton = ({ title = 'Back' }: { title?: string }) => (
 
 /** Phones slide one page over another, so each needs its own background. The website has one behind everything. */
 export function Backdrop({ children }: { children: ReactNode }) {
-  const shared = useWide() && Platform.OS === 'web' && !!useMe().church
+  const wide = useWide()
+  const { church } = useMe()
+  const shared = wide && Platform.OS === 'web' && !!church
   return <View style={[{ flex: 1 }, !shared && backdrop]}>{children}</View>
 }
 

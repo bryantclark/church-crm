@@ -8,7 +8,11 @@ const at = (x: number, y: number) => ({
 })
 
 function randomizer(seed: number) {
-  const next = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+  let state = seed
+  const next = () => {
+    state = (state * 16_807) % 2_147_483_647
+    return state / 2_147_483_647
+  }
   return { next, normal: () => Math.sqrt(-2 * Math.log(next())) * Math.cos(2 * Math.PI * next()) }
 }
 
@@ -19,14 +23,14 @@ function walk({ seed, noise, spacing, count = 30 }: { seed: number; noise: numbe
     Array.from({ length: count }, (_, i) => ({ id: `${y}:${i}`, x: i * spacing, y, ...at(i * spacing, y) })),
   )
   const tracker = new Tracker<House>()
-  let clock = 0,
-    x = -10,
-    y = 7
+  let clock = 0
+  let x = -10
+  let y = 7
   // GPS error drifts slowly instead of jumping around, so consecutive readings share most of it.
-  let ex = normal() * noise,
-    ey = normal() * noise
-  const visited: string[] = [],
-    marked: string[] = []
+  let ex = normal() * noise
+  let ey = normal() * noise
+  const visited: string[] = []
+  const marked: string[] = []
   const tick = () => {
     clock += 2000
     ex = ex * 0.95 + normal() * noise * 0.31

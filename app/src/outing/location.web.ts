@@ -5,13 +5,16 @@ export function follow(onSample: (sample: Sample) => void, signal: AbortSignal):
   return new Promise((resolve, reject) => {
     let lock: WakeLockSentinel | undefined
     const stayAwake = () => {
-      if (document.visibilityState === 'visible')
+      if (document.visibilityState === 'visible') {
+        // Browsers without this simply let the screen turn off.
+        // oxlint-disable-next-line typescript/no-unnecessary-condition -- Older browsers do not have it.
         navigator.wakeLock?.request('screen').then(
           (got) => {
             lock = got
           },
           () => {},
         )
+      }
     }
     stayAwake()
     document.addEventListener('visibilitychange', stayAwake)

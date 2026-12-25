@@ -1,4 +1,4 @@
-import { router, usePathname, type Href } from 'expo-router'
+import { router, usePathname } from 'expo-router'
 import type { LucideIcon } from 'lucide-react-native'
 import type { ReactNode } from 'react'
 import { ScrollView, StyleSheet, View } from 'react-native'
@@ -6,8 +6,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { more, pages, tabsFor, useMe } from '../lib/roles'
 import { useSession } from '../lib/session'
 import { AccountButton, PreviewBar } from './Account'
-import { T, Tap } from './basics'
+import { Tap } from './buttons'
 import { Glass } from './Glass'
+import { T } from './text'
 import { backdrop, color, useWide } from './theme'
 
 type Page = { path: string; title: string; icon: LucideIcon }
@@ -18,7 +19,7 @@ const owner = (path: string) =>
 
 const go = (path: string) => {
   if (router.canDismiss()) router.dismissAll()
-  router.replace(path as Href)
+  router.replace(path)
 }
 
 /** The sidebar on a computer, or the floating bar on a phone, around every page. */
@@ -30,7 +31,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const here = owner(usePathname())
   if (!church) return children
 
-  if (wide)
+  if (wide) {
     return (
       <View style={[{ flex: 1, flexDirection: 'row', padding: 16, gap: 8 }, backdrop]}>
         <Glass
@@ -57,6 +58,7 @@ export function Shell({ children }: { children: ReactNode }) {
         </View>
       </View>
     )
+  }
 
   const { tabs, rest } = tabsFor(allowed)
   const items: Page[] = [...tabs.map((tab) => pages[tab]), ...(rest.length ? [more] : [])]

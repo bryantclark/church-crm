@@ -1,61 +1,19 @@
 import { useDeferredValue, useState } from 'react'
 import { useAction, type Input } from '../lib/api'
+import type { Point } from '../lib/place'
 import { Button, Field, Item, List, Row, Stack, T } from '../ui'
-import type { Point } from '../ui/map/layers'
 
 export type Address = NonNullable<Input<'savePerson'>['address']>
-const blank = { address: '', unit: '', city: '', state: '', zip: '' }
+
+type AddressFieldProps = { onPick: (address: Address & Partial<Point>) => void; onCancel: () => void }
 
 /** Search the public address list, or type one that is missing from it. */
-export function AddressField({
-  onPick,
-  onCancel,
-}: {
-  onPick: (address: Address & Partial<Point>) => void
-  onCancel: () => void
-}) {
+export function AddressField({ onPick, onCancel }: AddressFieldProps) {
   const [text, setText] = useState('')
-  const [typed, setTyped] = useState<typeof blank>()
+  const [typing, setTyping] = useState(false)
   const search = useDeferredValue(text.trim())
   const { data: found = [] } = useAction('searchAddresses', search.length > 2 ? { text: search } : null)
-  const part = (title: string, key: keyof typeof blank, flex = 1) => (
-    <Field
-      title={title}
-      value={typed![key]}
-      onChangeText={(value) => setTyped({ ...typed!, [key]: value })}
-      style={{ flex }}
-    />
-  )
-
-  if (typed)
-    return (
-      <Stack>
-        <Row>
-          {part('Street address', 'address', 3)}
-          {part('Unit', 'unit')}
-        </Row>
-        <Row>
-          {part('City', 'city', 3)}
-          {part('State', 'state')}
-          {part('ZIP', 'zip', 2)}
-        </Row>
-        <Row>
-          <Button
-            kind="main"
-            title="Use this address"
-            style={{ flex: 1 }}
-            onPress={() => onPick(typed)}
-            disabled={
-              !typed.address.trim() ||
-              !typed.city.trim() ||
-              !/^[a-z]{2}$/i.test(typed.state.trim()) ||
-              !/^\d{5}$/.test(typed.zip.trim())
-            }
-          />
-          <Button title="Cancel" onPress={onCancel} />
-        </Row>
-      </Stack>
-    )
+  if (typing) return <TypedAddress start={text} onPick={onPick} onCancel={onCancel} />
   return (
     <Stack>
       <Field
@@ -82,7 +40,47 @@ export function AddressField({
         />
       )}
       <Row>
-        <Button title="Type it in full" style={{ flex: 1 }} onPress={() => setTyped({ ...blank, address: text })} />
+        <Button title="Type it in full" style={{ flex: 1 }} onPress={() => setTyping(true)} />
+        <Button title="Cancel" onPress={onCancel} />
+      </Row>
+    </Stack>
+  )
+}
+
+function TypedAddress({ start, onPick, onCancel }: AddressFieldProps & { start: string }) {
+  const [typed, setTyped] = useState({ address: start, unit: '', city: '', state: '', zip: '' })
+  const part = (title: string, key: keyof typeof typed, flex = 1) => (
+    <Field
+      title={title}
+      value={typed[key]}
+      onChangeText={(value) => setTyped({ ...typed, [key]: value })}
+      style={{ flex }}
+    />
+  )
+  const isComplete =
+    !!typed.address.trim() &&
+    !!typed.city.trim() &&
+    /^[a-z]{2}$/i.test(typed.state.trim()) &&
+    /^\d{5}$/.test(typed.zip.trim())
+  return (
+    <Stack>
+      <Row>
+        {part('Street address', 'address', 3)}
+        {part('Unit', 'unit')}
+      </Row>
+      <Row>
+        {part('City', 'city', 3)}
+        {part('State', 'state')}
+        {part('ZIP', 'zip', 2)}
+      </Row>
+      <Row>
+        <Button
+          kind="main"
+          title="Use this address"
+          style={{ flex: 1 }}
+          onPress={() => onPick(typed)}
+          disabled={!isComplete}
+        />
         <Button title="Cancel" onPress={onCancel} />
       </Row>
     </Stack>

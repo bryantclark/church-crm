@@ -31,7 +31,7 @@ test('reads a messy spreadsheet', () => {
 })
 
 test('does not guess when a cell is unclear', () => {
-  const fields = [
+  const asked = [
     { id: 'b', name: 'Birthday', type: 'date' as const, options: [] },
     { id: 's', name: 'Serving', type: 'multi_choice' as const, options: ['Choir', 'Ushers'] },
     { id: 'n', name: 'Pledge', type: 'number' as const, options: [] },
@@ -43,7 +43,7 @@ test('does not guess when a cell is unclear', () => {
       ['Cy', 'Members', '', '', ''],
     ],
     ['name', 'status', 'b', 's', 'n'],
-    fields,
+    asked,
   )
   expect(people.map(({ status }) => status)).toEqual(['visitor', 'visitor', 'member'])
   expect(people.map(({ answers }) => answers)).toEqual([
@@ -56,11 +56,11 @@ test('does not guess when a cell is unclear', () => {
 
 test('writes a spreadsheet that cannot run formulas', () => {
   const text = toSheet({
-    person: [{ id: 1, name: '=HYPERLINK("x")', status: 'member' }],
-    house: [{ id: 2, address: '1 Elm St', unit: '', city: 'Dayton', state: 'OH', zip: '45402' }],
-    residence: [{ personId: 1, houseId: 2 }],
-    field: [{ id: 3, name: 'Phone', appliesTo: 'person' }],
-    field_value: [{ personId: 1, fieldId: 3, value: '555' }],
+    person: [{ id: 'person', name: '=HYPERLINK("x")', status: 'member' }],
+    house: [{ id: 'house', address: '1 Elm St', unit: '', city: 'Dayton', state: 'OH', zip: '45402' }],
+    residence: [{ personId: 'person', houseId: 'house' }],
+    field: [{ id: 'phone', name: 'Phone', appliesTo: 'person' }],
+    field_value: [{ personId: 'person', fieldId: 'phone', value: '555' }],
   })
   expect(text).toContain(`"'=HYPERLINK(""x"")",member,1 Elm St,,Dayton,OH,45402,555`)
 })

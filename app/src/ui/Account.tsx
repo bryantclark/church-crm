@@ -1,13 +1,17 @@
 import type { Role } from '@church-cards/server/actions'
 import { useState } from 'react'
 import { queries, signOut } from '../lib/api'
-import { plural } from '../lib/format'
+import { keysOf, plural } from '../lib/format'
 import { roleNames, roleSees, useMe } from '../lib/roles'
 import { setSession, useSession } from '../lib/session'
 import { useUnsent } from '../outing/store'
-import { Avatar, Button, Grow, Item, Link, Row, Stack, Sun, T, Tap } from './basics'
+import { Avatar, Sun } from './badges'
+import { Button, Link, Tap } from './buttons'
 import { Glass } from './Glass'
+import { Grow, Row, Stack } from './layout'
+import { Item } from './lists'
 import { Options, Sheet } from './Sheet'
+import { T } from './text'
 
 export function viewAs(role: Role | null) {
   setSession({ viewAs: role })
@@ -66,7 +70,7 @@ export function AccountButton({ row }: { row?: boolean }) {
             value={viewing}
             options={[
               { value: null, name: 'Yourself', about: roleSees.pastor },
-              ...(Object.keys(roleNames) as Role[])
+              ...keysOf(roleNames)
                 .filter((role) => role !== 'pastor')
                 .map((role) => ({ value: role, name: roleNames[role], about: roleSees[role] })),
             ]}
@@ -86,7 +90,7 @@ export function AccountButton({ row }: { row?: boolean }) {
           ))
         )}
         <Stack style={{ padding: 18 }}>
-          {churches!.length > 1 && (
+          {churches && churches.length > 1 && (
             <Button
               title={unsent ? `Switch church and lose ${plural(unsent, 'unsent visit')}` : 'Switch church'}
               onPress={() => {

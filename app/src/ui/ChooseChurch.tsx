@@ -2,8 +2,13 @@ import { useEffect, useState } from 'react'
 import { signOut, useAction, useChange } from '../lib/api'
 import { roleNames } from '../lib/roles'
 import { setSession } from '../lib/session'
-import { Button, Field, Grow, Item, Link, List, Panel, Problem, T } from './basics'
+import { Button, Link } from './buttons'
 import { Centered } from './Centered'
+import { Field } from './inputs'
+import { Grow, Panel } from './layout'
+import { Item, List } from './lists'
+import { Problem } from './notices'
+import { T } from './text'
 
 /** Shown until someone picks a church. With only one, it is picked for them. */
 export function ChooseChurch({ error }: { error: Error | null }) {
@@ -17,7 +22,7 @@ export function ChooseChurch({ error }: { error: Error | null }) {
     if (only && !second) setSession({ church: only.id })
   }, [only, second])
 
-  if (adding)
+  if (adding) {
     return (
       <Centered title="Set up your church">
         <Panel pad>
@@ -35,6 +40,7 @@ export function ChooseChurch({ error }: { error: Error | null }) {
         <Link title="Back" onPress={() => setAdding(false)} />
       </Centered>
     )
+  }
   return (
     <Centered title={churches.length ? 'Choose a church' : 'Welcome'}>
       <Problem error={error} />

@@ -8,6 +8,7 @@
     "demo": "node demo.ts"
   },
   "devDependencies": {
+    "@church-cards/server": "*",
     "@types/node": "^26.6.12",
     "playwright": "1.63.0",
     "typescript": "^7.1.2",

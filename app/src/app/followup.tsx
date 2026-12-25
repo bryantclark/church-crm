@@ -2,8 +2,8 @@ import { router } from 'expo-router'
 import { useState } from 'react'
 import { useAction, useChange } from '../lib/api'
 import { plural } from '../lib/format'
-import { Avatar, Button, Done, Grow, Panel, Problem, Row, Screen, Segments, T, Tag, Tap } from '../ui'
-import { Options, Sheet } from '../ui'
+import { canVisit } from '../lib/roles'
+import { Avatar, Button, Done, Grow, Panel, Problem, Row, Screen, Segments, T, Tag, Tap, Options, Sheet } from '../ui'
 
 export default function FollowUp() {
   const { data: church } = useAction('getChurch')
@@ -68,11 +68,9 @@ export default function FollowUp() {
       ))}
       <Sheet title="Who can visit?" open={!!asking} onClose={() => setAsking(undefined)}>
         <Options
-          options={staff
-            .filter(({ roles }) => roles.some((role) => ['pastor', 'admin', 'visitation'].includes(role)))
-            .map(({ id, name }) => ({ value: id, name }))}
+          options={staff.filter(canVisit).map(({ id, name }) => ({ value: id, name }))}
           onPick={(userId) => {
-            assign.mutate({ personId: asking!, userId })
+            if (asking) assign.mutate({ personId: asking, userId })
             setAsking(undefined)
           }}
         />

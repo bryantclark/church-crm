@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
 import { useAction, useChange, type Input, type Output } from '../lib/api'
-import { plural, toggle } from '../lib/format'
+import { keysOf, plural, toggle } from '../lib/format'
 import { roleNames, useMe } from '../lib/roles'
 import {
   Button,
@@ -42,39 +42,32 @@ export default function Fields() {
   const { data: forms = [] } = useAction('listForms')
   const { pastor } = useMe()
   const [open, setOpen] = useState<CardField>()
-  const [picked, setForm] = useState<Pick<Form, 'name' | 'fieldIds'> & { id?: string }>()
+  const [picked, setPicked] = useState<Pick<Form, 'name' | 'fieldIds'> & { id?: string }>()
   // An assistant links here to show the survey it wrote.
   const { survey } = useLocalSearchParams<{ survey?: string }>()
   const form = picked ?? forms.find(({ id }) => id === survey)
   const closeForm = () => {
-    setForm(undefined)
+    setPicked(undefined)
     router.setParams({ survey: undefined })
   }
-  const heading = (title: string, onAdd: () => void, add: string) => (
-    <Row style={{ paddingHorizontal: 4 }}>
-      <Grow>
-        <T as="h3">{title}</T>
-      </Grow>
-      <Link title={add} onPress={onAdd} />
-    </Row>
-  )
 
   return (
     <Screen title="Card fields" back width={760}>
       <Problem error={error} />
-      {(Object.keys(groups) as CardField['appliesTo'][]).map((appliesTo) => (
+      {keysOf(groups).map((appliesTo) => (
         <Stack key={appliesTo} gap={0}>
-          {heading(
-            groups[appliesTo],
-            () =>
+          <Heading
+            title={groups[appliesTo]}
+            add="Add field"
+            onAdd={() =>
               setOpen({
                 appliesTo,
                 name: '',
                 type: 'text',
                 visibleTo: appliesTo === 'visit' ? ['pastor', 'admin', 'outreach'] : ['pastor', 'admin'],
-              }),
-            'Add field',
-          )}
+              })
+            }
+          />
           <List
             items={fields.filter((field) => field.appliesTo === appliesTo)}
             empty="No fields yet"
@@ -93,12 +86,12 @@ export default function Fields() {
       ))}
       {!pastor && <T as="small">Fields only the pastor can see aren&apos;t listed here.</T>}
       <Stack gap={0}>
-        {heading('Surveys', () => setForm({ name: '', fieldIds: [] }), 'Add survey')}
+        <Heading title="Surveys" add="Add survey" onAdd={() => setPicked({ name: '', fieldIds: [] })} />
         <List
           items={forms}
           empty="No surveys yet"
           render={(one, first) => (
-            <Item key={one.id} first={first} next onPress={() => setForm(one)}>
+            <Item key={one.id} first={first} next onPress={() => setPicked(one)}>
               <Grow>
                 <T weight={600}>{one.name}</T>
                 <T as="small">{plural(one.fieldIds.length, 'question')}</T>
@@ -123,9 +116,19 @@ export default function Fields() {
   )
 }
 
+const Heading = ({ title, add, onAdd }: { title: string; add: string; onAdd: () => void }) => (
+  <Row style={{ paddingHorizontal: 4 }}>
+    <Grow>
+      <T as="h3">{title}</T>
+    </Grow>
+    <Link title={add} onPress={onAdd} />
+  </Row>
+)
+
 function EditField({ start, onDone }: { start: CardField; onDone: () => void }) {
   const [field, setField] = useState(start)
   const [options, setOptions] = useState(start.options?.join('\n') ?? '')
+  const { id } = start
   const save = useChange('saveField', onDone)
   const archive = useChange('archiveField', onDone)
   const set = (changes: Partial<CardField>) => setField({ ...field, ...changes })
@@ -140,7 +143,7 @@ function EditField({ start, onDone }: { start: CardField; onDone: () => void }) 
         title="Kind of answer"
         value={field.type}
         onChange={(type) => set({ type })}
-        options={(Object.keys(types) as CardField['type'][]).map((value) => ({ value, name: types[value] }))}
+        options={keysOf(types).map((value) => ({ value, name: types[value] }))}
       />
       {choices && <Field title="Choices, one per line" multiline value={options} onChangeText={setOptions} />}
       <Panel>
@@ -181,8 +184,8 @@ function EditField({ start, onDone }: { start: CardField; onDone: () => void }) 
           })
         }
       />
-      {field.id && <Button kind="danger" title="Hide this field" onPress={() => archive.mutate({ id: field.id! })} />}
-      {field.id && <T as="small">Hiding a field keeps its answers.</T>}
+      {id && <Button kind="danger" title="Hide this field" onPress={() => archive.mutate({ id })} />}
+      {id && <T as="small">Hiding a field keeps its answers.</T>}
     </Stack>
   )
 }

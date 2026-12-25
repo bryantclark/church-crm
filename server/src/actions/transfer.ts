@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { action, one } from '../action.ts'
-import { answersInput, saveAnswers } from './answers.ts'
+import { answersInput, saveAnswers, type AnswerValue } from './answers.ts'
 import type { Field } from './fields.ts'
 import { addressInput, saveHouse } from './houses.ts'
 import type { Status } from './people.ts'
@@ -42,7 +42,7 @@ type Everything = {
   house: (Row & z.infer<typeof addressInput> & { id: string })[]
   residence: (Row & { personId: string; houseId: string })[]
   field: (Row & Pick<Field, 'id' | 'name' | 'appliesTo'>)[]
-  field_value: (Row & { personId: string | null; fieldId: string; value: unknown })[]
+  field_value: (Row & { personId: string | null; fieldId: string; value: AnswerValue })[]
 } & Record<(typeof others)[number], Row[]>
 
 const others = [

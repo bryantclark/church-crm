@@ -1,4 +1,4 @@
-export type { Answer } from './answers.ts'
+export type { Answer, AnswerValue } from './answers.ts'
 export * from './attendance.ts'
 export * from './calendar.ts'
 export * from './church.ts'
