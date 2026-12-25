@@ -114,7 +114,7 @@ create table assignment (
   completed_at timestamptz,
   foreign key (church_id, person_id) references person (church_id, id) on delete cascade
 );
-create index on assignment (person_id);
+create unique index on assignment (person_id, user_id) where completed_at is null;
 
 
 -- Attendance -------------------------------------------------------------------------------------
@@ -280,7 +280,6 @@ create table suggestion (
   user_id uuid not null default me() references app_user on delete cascade,
   person_id uuid not null,
   reason text not null check (length(reason) <= 300),
-  free_times tstzmultirange,
   created_at timestamptz not null default now(),
   decided_at timestamptz,
   unique (batch_id, person_id),
@@ -539,7 +538,7 @@ create view absentee with (security_invoker = true) as
 
 -- AI functions -----------------------------------------------------------------------------------
 -- An assistant sees a ticket like P3f9a0c21b7de in place of a person. Tickets differ per user and
--- change daily, and only ai_suggest can turn one back into a person, without saying who it was.
+-- change daily, and only the database can turn one back into a person.
 
 -- Null unless the church allows AI and the caller is a pastor or admin.
 create function ai_key() returns text
@@ -592,24 +591,53 @@ create function ai_attendance() returns table (week date, people bigint)
   group by 1 order by 1
 $$;
 
--- Queues people for the user to review and returns the batch to link to. The action picks the screen it
--- opens: assign visits, plan a route, or find a meeting place. With free times, the app picks the order
--- and times itself, because the assistant never learns where anyone lives.
-create function ai_suggest(action suggestion_action, tickets text[], reason text, free_times tstzmultirange default null) returns uuid
-  language plpgsql security definer set search_path = public, pg_temp as $$
-declare batch uuid := gen_random_uuid(); key text := ai_key(); found_count int;
+-- Turns tickets back into people. Not granted to `ai`.
+create function ai_resolve(tickets text[]) returns table (ticket text, person_id uuid)
+  language plpgsql stable security definer set search_path = public, pg_temp as $$
+declare key text := ai_key();
 begin
-  insert into suggestion (batch_id, action, person_id, reason, free_times)
-    select batch, ai_suggest.action, p.id, ai_suggest.reason, ai_suggest.free_times from person p
-    where p.church_id = current_church() and p.status <> 'contact' and not p.hide_from_ai
-      and ai_ticket(key, p.id) = any (tickets);
-  get diagnostics found_count = row_count;
-  if found_count = 0 or found_count < (select count(distinct t) from unnest(tickets) t) then
+  return query select t, p.id from person p, ai_ticket(key, p.id) t
+    where p.church_id = current_church() and p.status <> 'contact' and not p.hide_from_ai and t = any (tickets);
+  if not found or exists (select unnest(tickets) except select ai_ticket(key, p.id) from person p
+                          where p.church_id = current_church() and p.status <> 'contact' and not p.hide_from_ai) then
     raise exception 'Unknown or expired ticket. List people again.';
   end if;
-  insert into access_log (action) values ('ai_suggest');
-  return batch;
 end $$;
+
+-- Rough driving minutes between people, in steps of 5 (about 2 miles) so nobody can be located from them.
+-- Anyone missing from the result has no address we may use.
+create function ai_travel(tickets text[]) returns table (from_ticket text, to_ticket text, minutes int)
+  language sql security definer set search_path = public, pg_temp as $$
+  insert into access_log (action) values ('ai_travel');
+  with stop as materialized (
+    select t.ticket, h.location from ai_resolve(tickets) t
+    join residence r on r.person_id = t.person_id and not r.hidden
+    join house h on h.id = r.house_id and h.location is not null and h.do_not_visit_at is null)
+  select a.ticket, b.ticket, greatest(5, ceil(min(st_distance(a.location, b.location)) / 620 / 5) * 5)::int
+  from stop a join stop b on a.ticket < b.ticket
+  group by 1, 2
+$$;
+
+-- Books visits for the user only. Booking the same person again moves the visit.
+create function ai_book(tickets text[], times timestamptz[]) returns void
+  language sql security definer set search_path = public, pg_temp as $$
+  insert into access_log (action) values ('ai_book');
+  insert into assignment (person_id, user_id, starts_at)
+    select t.person_id, me(), v.starts_at
+    from ai_resolve(tickets) t join unnest(tickets, times) v (ticket, starts_at) using (ticket)
+    on conflict (person_id, user_id) where completed_at is null do update set starts_at = excluded.starts_at
+$$;
+
+-- Queues people for the user to review and returns the batch to link to. The action picks the screen it
+-- opens: assign visits, plan a route, or find a meeting place.
+create function ai_suggest(action suggestion_action, tickets text[], reason text) returns uuid
+  language sql security definer set search_path = public, pg_temp as $$
+  insert into access_log (action) values ('ai_suggest');
+  with batch as materialized (select gen_random_uuid() as id), added as (
+    insert into suggestion (batch_id, action, person_id, reason)
+      select batch.id, ai_suggest.action, t.person_id, ai_suggest.reason from batch, ai_resolve(tickets) t)
+  select id from batch
+$$;
 
 
 -- Triggers and cleanup ---------------------------------------------------------------------------
@@ -669,4 +697,5 @@ revoke insert, delete on church, app_user from app;
 revoke update, delete on access_log from app;
 grant execute on all functions in schema public to app;
 revoke execute on function purge() from app;
-grant execute on function ai_people(), ai_attendance(), ai_suggest(suggestion_action, text[], text, tstzmultirange) to ai;
+grant execute on function ai_people(), ai_attendance(), ai_travel(text[]), ai_book(text[], timestamptz[]),
+  ai_suggest(suggestion_action, text[], text) to ai;

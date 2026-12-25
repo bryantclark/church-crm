@@ -57,7 +57,7 @@ The database cannot handle these, so the app must:
 | Church map and visitation route | `mapped_person` view, which leaves out hidden addresses |
 | Meeting place closest to everyone | PostGIS `st_geometricmedian` over `mapped_person` (straight-line distance) |
 | Volunteer's map | `outing_map()` |
-| What an assistant can use | `ai_people()`, `ai_attendance()`, `ai_suggest()` |
+| What an assistant can use | `ai_people()`, `ai_attendance()`, `ai_travel()`, `ai_book()`, `ai_suggest()` |
 | Expiry and deletion | `purge()`, run nightly |
 
 ## API and MCP
@@ -81,13 +81,15 @@ An assistant sees a ticket such as `P3f9a0c21b7de` in place of a person. It can 
 3. The database looks up the person and saves the suggestion. The assistant only gets a link.
 4. The pastor opens the link, sees the real name and address, and approves or dismisses it.
 
-The MCP server uses its own database login, `ai`. That login cannot read any table and can call only three functions, so a bug in the MCP server cannot leak a name.
+The MCP server uses its own database login, `ai`. That login cannot read any table and can call only five functions, so a bug in the MCP server cannot leak a name.
 
 | MCP tool | The assistant sees | The user sees |
 |---|---|---|
 | `list_people` | Ticket, status, weeks away, how often they came in the last 13 weeks and the 13 before, whether someone is already on it | |
 | `attendance_totals` | People per week, blank under 5 | |
-| `suggest` a visit, route or meeting place, with optional free times | A link | Real cards, a real map, and an approve button |
+| `travel_times` | Rough minutes between tickets | |
+| `book_visits` | That it worked | The visit in their app and calendar |
+| `suggest` a visit, route or meeting place | A link | Real cards, a real map, and an approve button |
 
 Never available to an assistant, even as a ticket: notes, custom fields, addresses, contacts from outreach, roles, exports and deletion.
 
@@ -96,20 +98,24 @@ Rules worth knowing:
 - **Off by default.** Only a pastor can turn it on. Only pastors and admins can connect an assistant.
 - **Anyone can be left out** with `hide_from_ai` on their card.
 - **Tickets differ per user and change daily,** so they cannot be used to follow someone over time.
-- **An assistant suggests and a person approves.** Nothing changes until the user taps approve in the app.
+- **An assistant can only change the user's own visits.** Anything else is a suggestion until the user taps approve in the app.
 - **Every use is logged,** and the pastor can see it.
 - **Regular alerts do not need an assistant.** "Away 3 weeks" is built into the app. An assistant adds the less obvious patterns.
 
 ### Scheduling visits
 
-The app does the planning, and the assistant only brings the free time.
+The assistant can plan and book a whole day itself, using tool calls:
 
-1. The user asks for visits on Thursday afternoon. The assistant checks the user's calendar and calls `suggest` with tickets and the free times.
-2. The app orders the visits by location and gives each one a time, allowing for travel.
-3. The user sees real names and times, adjusts them, and approves.
-4. The visits appear in their own calendar through a private feed that Google, Apple and Outlook can subscribe to.
+1. The user says "fill Thursday afternoon with visits." The assistant checks the user's calendar for free time.
+2. `list_people` shows who is due a visit. `travel_times` gives rough minutes between them, in steps of 5.
+3. The assistant picks the order and times and calls `book_visits` with tickets.
+4. Our server adds each visit to the user's calendar directly. The assistant is only told that it worked.
 
-There is no calendar in the app. Feed entries say "Visit" with a link, because an assistant that reads the calendar would otherwise see the names. Each user can choose to show names instead.
+The assistant can book only the user's own visits, and booking again moves one. Asking someone else to visit still goes through `suggest` and needs approval. If any ticket is wrong, nothing is booked.
+
+Steps of 5 minutes cover about 2 miles, which is enough to group visits but not enough to find a house. Within a town the order hardly matters, and the app's route screen can work out the exact one. Hidden addresses never appear in travel times.
+
+**Calendars:** Google gets a direct connection, so visits show up right away. Apple and Outlook start with a private feed they check on their own schedule. Events say "Visit" with a link, because an assistant that reads the calendar would otherwise see the names. Each user can choose to show names instead.
 
 ### Showing names in the chat
 

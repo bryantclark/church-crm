@@ -182,26 +182,33 @@ select login(2);
 select denied('admin cannot turn it on', 'insert into ai_access default values');
 select login(1);
 insert into ai_access default values;
+insert into residence (person_id, house_id) values (id(9), id(5));
 update person set hide_from_ai = true where id = id(4);
 reset role;
 set local role ai;
 select eq('can read no table', string_agg(relname, ','), null) from pg_class
   where relnamespace = 'public'::regnamespace and relkind in ('r', 'v', 'm') and has_table_privilege('ai', oid, 'select')
     and relname not in ('spatial_ref_sys', 'geometry_columns', 'geography_columns');
-select eq('can call only its three functions', array_agg(proname::text order by proname), '{ai_attendance,ai_people,ai_suggest}')
+select eq('can call only its five functions', array_agg(proname::text order by proname), '{ai_attendance,ai_book,ai_people,ai_suggest,ai_travel}')
   from pg_proc p where pronamespace = 'public'::regnamespace and has_function_privilege('ai', p.oid, 'execute')
     and xmin = (select xmin from pg_proc where proname = 'ai_people');
 select denied('cannot read names', 'select name from person');
 select denied('cannot use the roster', format('select * from roster(%L)', id(1)));
-select denied('cannot resolve a ticket', format('select ai_ticket(ai_key(), %L)', id(1)));
+select denied('cannot make a ticket', format('select ai_ticket(ai_key(), %L)', id(1)));
+select denied('cannot resolve a ticket', $$select * from ai_resolve('{x}')$$);
 create temp table seen on commit drop as select * from ai_people();
 select eq('leaves out contacts and hidden people', count(*), 3::bigint) from seen;
 select eq('tickets say nothing else', bool_and(ticket ~ '^P[0-9a-f]{12}$'), true) from seen;
 select eq('shows a pattern', array_agg(distinct recent || ', ' || weeks_away), '{"now and then, 1","now and then, 5"}')
   from seen where weeks_away is not null;
 select eq('small totals are hidden', count(people), 0::bigint) from ai_attendance();
-select ai_suggest('visit', array_agg(ticket), 'Away 5 weeks', '{[2030-01-01 13:00+00, 2030-01-01 15:00+00)}') as batch from seen where weeks_away = 5 \gset
+select ai_suggest('visit', array_agg(ticket), 'Away 5 weeks') as batch from seen where weeks_away = 5 \gset
 select eq('then counts as handled', handled, true) from ai_people() where weeks_away = 5;
+select ai_book(array_agg(ticket), array_agg('2030-01-01 13:00+00'::timestamptz)) from seen where weeks_away = 5;
+select ai_book(array_agg(ticket), array_agg('2030-01-01 15:00+00'::timestamptz)) from seen where weeks_away = 5;
+select eq('travel times are rough and skip hidden addresses', array_agg(minutes), '{5}') from ai_travel(array(select ticket from seen));
+select denied('one bad ticket stops the whole booking',
+  (select format('select ai_book(%L, %L)', array[ticket, 'P0'], array[now(), now()]) from seen limit 1));
 select denied('a made-up ticket fails', $$select ai_suggest('visit', '{P000000000000}', 'x')$$);
 select login(2);
 select eq('another user gets different tickets', count(*), 0::bigint) from ai_people() join seen using (ticket);
@@ -215,8 +222,9 @@ set local role app;
 select login(1);
 select eq('the pastor sees who it was', array_agg(p.name), '{Ann}')
   from suggestion s join person p on p.id = s.person_id where s.batch_id = :'batch';
-select eq('and when they are free', upper(free_times) - lower(free_times), '2 hours') from suggestion where batch_id = :'batch';
-select eq('and what the assistant did', array_agg(distinct action), '{ai_people,ai_suggest}') from access_log;
+select eq('and the booked visit, moved not doubled', array_agg(p.name || ' ' || extract(hour from starts_at at time zone 'utc')), '{"Ann 15"}')
+  from assignment a join person p on p.id = a.person_id where user_id = id(1);
+select eq('and what the assistant did', array_agg(distinct action), '{ai_book,ai_people,ai_suggest,ai_travel}') from access_log;
 select login(2);
 select eq('others do not see my suggestions', count(*), 0::bigint) from suggestion;
 select login(1);
