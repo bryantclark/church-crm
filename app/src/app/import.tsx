@@ -43,6 +43,7 @@ export default function Import() {
         {problems.noName > 0 && <Notice>{`${plural(problems.noName, 'row')} without a name will be skipped.`}</Notice>}
         {problems.badAddress > 0 && <Notice>{`${plural(problems.badAddress, 'address', 'addresses')} will be left off, because the city, state or ZIP code is missing.`}</Notice>}
         {problems.badAnswer > 0 && <Notice>{`${plural(problems.badAnswer, 'cell')} will be left blank, because the value doesn't fit the field.`}</Notice>}
+        {problems.badStatus > 0 && <Notice>{`${plural(problems.badStatus, 'person has', 'people have')} a status other than member, regular or visitor. They will be added as visitors.`}</Notice>}
         {people.length > 5000 && <Notice>Import up to 5,000 people at a time.</Notice>}
         <Problem error={save.error} />
         <Button kind="main" big title={`Add ${plural(people.length, 'person', 'people')}`} disabled={!people.length || people.length > 5000 || save.isPending}

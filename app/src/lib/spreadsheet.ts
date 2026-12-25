@@ -1,5 +1,6 @@
 import Papa from 'papaparse'
 import type { Input, Output } from './api'
+import { toNumber } from './format.ts'
 
 type Row = Input<'importPeople'>['rows'][number]
 type FieldInfo = Pick<Output<'listFields'>[number], 'id' | 'name' | 'type' | 'options'>
@@ -39,28 +40,44 @@ const states = 'AL AK AZ AR CA CO CT DE FL GA HI ID IL IN IA KS KY LA ME MD MA M
 
 /** Turns a cell into the kind of answer the field holds, or null when it does not fit. */
 function toAnswer(text: string, { type, options }: FieldInfo) {
-  if (type === 'number') return Number.isFinite(Number(text)) ? Number(text) : null
+  if (type === 'number') return toNumber(text)
   if (type === 'checkbox') return /^(y|yes|true|1|x)$/i.test(text)
-  if (type === 'date') {
-    const date = new Date(/^\d{4}-\d\d-\d\d$/.test(text) ? `${text}T12:00` : text)
-    return Number.isNaN(date.getTime()) ? null : date.toLocaleDateString('en-CA')
-  }
+  if (type === 'date') return toDate(text)
   const option = (value: string) => options.find((one) => one.toLowerCase() === value.trim().toLowerCase())
   if (type === 'choice') return option(text) ?? null
-  if (type === 'multi_choice') return text.split(/[;,]/).flatMap((value) => option(value) ?? [])
+  if (type === 'multi_choice') {
+    const chosen = text.split(/[;,]/).filter((part) => part.trim()).map(option)
+    return chosen.includes(undefined) ? null : chosen
+  }
   return text
 }
 
+function toDate(text: string) {
+  const date = new Date(/^\d{4}-\d\d-\d\d$/.test(text) ? `${text}T12:00` : text)
+  if (Number.isNaN(date.getTime())) return null
+  // With a short year, 12/2/38 means 1938.
+  if (!/\d{4}/.test(text) && date > new Date()) date.setFullYear(date.getFullYear() - 100)
+  return date.toLocaleDateString('en-CA')
+}
+
+const statuses: [Row['status'], RegExp][] = [
+  ['member', /^(active )?members?$/], ['regular', /^regulars?( attend(er|ee)s?)?$|^attend(er|ee)s?$/], ['visitor', /^(visitors?|guests?)$/],
+]
+
 /** Builds the cards to add, and says what had to be left out. */
 export function toPeople(rows: string[][], targets: (string | null)[], fields: FieldInfo[]) {
-  const problems = { noName: 0, badAddress: 0, badAnswer: 0 }
+  const problems = { noName: 0, badAddress: 0, badAnswer: 0, badStatus: 0 }
   const people: Row[] = []
   for (const cells of rows) {
     const cell = (target: string) => cells[targets.indexOf(target)]?.trim() ?? ''
     const name = cell('name') || [cell('first'), cell('last')].filter(Boolean).join(' ')
     if (!name) { problems.noName++; continue }
 
-    const status = (['member', 'regular', 'visitor'] as const).find((one) => cell('status').toLowerCase().includes(one)) ?? 'member'
+    const given = cell('status').toLowerCase()
+    const known = statuses.find(([, pattern]) => pattern.test(given))?.[0]
+    if (given && !known) problems.badStatus++
+    const status = known ?? (given ? 'visitor' : 'member')
+
     const address = { address: cell('address'), unit: cell('unit'), city: cell('city'), state: cell('state').toUpperCase(), zip: cell('zip').slice(0, 5).padStart(5, '0') }
     const complete = !!address.address && !!address.city && states.includes(address.state) && /^\d{5}$/.test(address.zip) && !!cell('zip')
     if (address.address && !complete) problems.badAddress++

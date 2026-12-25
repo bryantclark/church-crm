@@ -77,12 +77,12 @@ export const sendCode = (email: string) => post('/api/auth/email-otp/send-verifi
 export async function signIn(email: string, otp: string, oauthQuery?: string): Promise<string | undefined> {
   const { result, headers } = await post('/api/auth/sign-in/email-otp', { email, otp, ...(oauthQuery && { oauth_query: oauthQuery }) })
   queries.clear()
-  setSession({ token: headers.get('set-auth-token') ?? result.token, church: null, viewAs: null })
+  setSession({ token: headers.get('set-auth-token') ?? result.token, email: email.toLowerCase(), church: null, viewAs: null })
   return result.url
 }
 
 export async function signOut() {
   await post('/api/auth/sign-out', {}, { Authorization: `Bearer ${getSession().token}` }).catch(() => {})
-  setSession({ token: null, church: null, viewAs: null })
+  setSession({ token: null, email: null, church: null, viewAs: null })
   queries.clear()
 }

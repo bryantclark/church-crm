@@ -70,12 +70,25 @@ test('routes and meeting places leave out hidden addresses', async () => {
     await pastor('updateHouse', { id: houses[0].id, location: { lon, lat: 39.76 } })
     ids.push(id)
   }
-  const route = await pastor('planRoute', { personIds: ids })
+  const route = await pastor('planRoute', { personIds: [...ids, ids[0]!] })
   expect(route.stops.map((s: any) => s.name)).toEqual(['Stop 0', 'Stop 2', 'Stop 1'])
   expect(route.missing).toMatchObject([{ name: 'Stop 3' }])
   expect(route.milesSaved).toBeGreaterThan(4)
   const [best] = await pastor('findMeetingPlace', { personIds: ids })
   expect(best.averageMiles).toBeLessThan(3)
+  await pastor('savePerson', { id: ids[3], address: at('9 New St') })
+  expect((await pastor('getPerson', { id: ids[3] })).houses).toMatchObject([{ address: '9 New St', hidden: true }])
+})
+
+test('asking the same visitor again keeps the time they booked', async () => {
+  const { pastor } = it.as
+  const { id } = await pastor('savePerson', { name: 'Booked' })
+  const visit = { personId: id, userId: it.ids.visitation }
+  await pastor('assignVisit', { ...visit, startsAt: '2030-01-08T19:00:00Z' })
+  await pastor('assignVisit', visit)
+  const { assignments } = await pastor('getPerson', { id })
+  expect(assignments).toHaveLength(1)
+  expect(Date.parse(assignments[0].startsAt)).toBe(Date.parse('2030-01-08T19:00:00Z'))
 })
 
 test('the shortest route matches trying every order', () => {
@@ -111,6 +124,13 @@ test('an outing: offline uploads, retries, a wrong house and do not return', asy
   const send = (changes: object) => outreach('uploadVisits', { outingId: id, visits: [{ ...visit, ...changes }] })
   await send({})
   await send({})
+  const flags = async (who: typeof pastor) => (await who('getOuting', { id })).houses.map((h: any) => h.visited)
+  expect([await flags(outreach), await flags(pastor)]).toEqual([[false, false], [true, false]])
+  // Moved next door, then the first house marked again, all in one upload with the new visit first.
+  const again = { ...visit, id: randomUUID() }
+  await outreach('uploadVisits', { outingId: id, visits: [again, { ...visit, houseId: houses[1] }] })
+  expect(await flags(pastor)).toEqual([true, true])
+  await outreach('removeVisit', { id: again.id })
   await pastor('saveOuting', { ...outing, id, startsAt: days(-1), endsAt: days(-0.5) })
   await expect(outreach('getOuting', { id })).resolves.toMatchObject({ houses: [], visits: [] })
   await send({ houseId: houses[1], result: 'do_not_return', answers: { [offline.questions[0].id]: 'Yes' } })

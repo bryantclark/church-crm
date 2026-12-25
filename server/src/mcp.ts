@@ -3,6 +3,7 @@ import { requireMcpAuth } from '@better-auth/mcp'
 import { registerAppResource, registerAppTool, RESOURCE_MIME_TYPE } from '@modelcontextprotocol/ext-apps/server'
 import { createMcpHandler, McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
+import { fieldType } from './actions/fields.ts'
 import { auth, mcpResource } from './auth.ts'
 import { syncCalendar } from './calendar.ts'
 import { aiDb, as, type Sql, type Who } from './db.ts'
@@ -26,7 +27,7 @@ const instructions = `Church Cards keeps contact cards, attendance and visits fo
 you see a ticket such as P3f9a0c21b7de in place of each person. You cannot look up a name, and tickets change daily, \
 so list people again if one stops working. The user sees real names in the page that show_people and suggest open. \
 When you mention someone, show them instead of reading out a ticket, and describe them by their pattern. \
-Look for people whose attendance is slipping, not only those already away, and skip anyone marked handled.`
+Look for people whose attendance is slipping, not only those already away, and skip anyone marked handled. You can also write the surveys volunteers use on outings.`
 
 function createServer(who: Who, isClaude: boolean) {
   const server = new McpServer({ name: 'church-cards', title: 'Church Cards', version: '1.0.0' }, { instructions })
@@ -108,6 +109,36 @@ function createServer(who: Who, isClaude: boolean) {
     await query((sql) => sql`select ai_book(${visits.map((v) => v.ticket)}::text[], ${visits.map((v) => v.startsAt)}::timestamptz[])`)
     const synced = await syncCalendar(who).then(() => true, () => false)
     return page(`Booked ${visits.length}.${synced ? '' : ' The calendar could not be updated, so ask the user to check it.'}`, '/visits')
+  })
+
+  server.registerTool('list_surveys', {
+    title: 'List surveys',
+    description: 'Lists the surveys volunteers fill in at the door, with their questions. Answers are never included.',
+    inputSchema: z.object({}),
+    annotations: readOnly,
+  }, async () => text(await query((sql) => sql`select * from ai_surveys()`)))
+
+  registerAppTool(server, 'save_survey', {
+    title: 'Save survey',
+    description: 'Creates a survey for outings, or changes one when given its id. Questions replace the ones it had, in this '
+      + 'order, so include those to keep. A question worded exactly as before keeps its past answers and choices. '
+      + 'Keep surveys short, since volunteers fill them in while standing at a door. Never put a person\'s name in one.',
+    inputSchema: z.object({
+      id: z.uuid().optional().describe('From list_surveys. Leave out to create a new survey'),
+      name: z.string().trim().min(1).max(80),
+      questions: z.array(z.object({
+        question: z.string().trim().min(1).max(120),
+        type: fieldType,
+        choices: z.array(z.string().trim().min(1).max(60)).max(20).default([]).describe('Only for choice and multi_choice'),
+      }).refine(({ type, choices }) => type.endsWith('choice') === choices.length > 0, 'Give choices for choice and multi_choice, and only for those'))
+        .min(1).max(20).refine((all) => new Set(all.map(({ question }) => question)).size === all.length, 'Ask each question once'),
+    }),
+    annotations: { ...changes, destructiveHint: true },
+    _meta: ui,
+  }, async ({ id = null, name, questions }) => {
+    const [row] = await query((sql) => sql<{ survey: string }[]>`
+      select ai_save_survey(${id}, ${name}, ${sql.json(questions)}) as survey`)
+    return page('Saved. The user can see it and pick it for an outing at', `/fields?survey=${row!.survey}`)
   })
 
   async function suggest(action: string, tickets: string[], reason: string) {

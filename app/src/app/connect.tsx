@@ -10,7 +10,8 @@ const query = Platform.OS === 'web' ? window.location.search.slice(1) : ''
 /** Asks a pastor or admin before an assistant such as Claude connects. */
 export default function Connect() {
   const { data: churches = [] } = useAction('churches')
-  const church = churches.find(({ roles }) => roles.includes('pastor') || roles.includes('admin'))
+  const led = churches.filter(({ roles }) => roles.includes('pastor') || roles.includes('admin'))
+  const church = led.find(({ assistants }) => assistants)
   const answer = useMutation({
     mutationFn: (accept: boolean) => post('/api/auth/oauth2/consent', { accept, oauth_query: query }),
     onSuccess: ({ result }) => { window.location.href = result.url },
@@ -20,6 +21,7 @@ export default function Connect() {
       <Panel pad>
         {church
           ? <T>It can help plan visits and spot people who are drifting away from {church.name}.</T>
+          : led.length ? <T>Assistants are turned off. A pastor can turn them on in Church Cards, under Settings. Then connect again.</T>
           : <T>Only a {roleNames.pastor.toLowerCase()} or {roleNames.admin.toLowerCase()} can connect an assistant.</T>}
         <T><T weight={600}>It sees:</T> attendance patterns and rough travel times, with a code in place of each person.</T>
         <T><T weight={600}>It never sees:</T> names, addresses, phone numbers or notes. You see those in Church Cards.</T>

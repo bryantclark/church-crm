@@ -1,9 +1,10 @@
 import type { Answer } from '@church-cards/server/actions'
 import { Lock } from 'lucide-react-native'
+import { useState } from 'react'
 import { Linking } from 'react-native'
 import type { Json } from '../lib/api'
-import { day, toggle } from '../lib/format'
-import { Chip, DateField, Field, Label, Link, Row, T, Toggle, color } from '../ui'
+import { day, toggle, toNumber } from '../lib/format'
+import { Chip, DateField, Field, Label, Link, Notice, Row, Stack, T, Toggle, color } from '../ui'
 
 export type AnswerRow = Json<Answer>
 type Question = Pick<AnswerRow, 'name' | 'type' | 'options'>
@@ -27,21 +28,27 @@ export function AnswerText({ answer: { name, type, value, visibleTo } }: { answe
   )
 }
 
-const keyboards = { number: 'decimal', phone: 'tel', email: 'email' } as const
-
-/** The right control for a field's kind of answer. */
-export function AnswerInput({ question: { name, type, options }, value, onChange }: {
-  question: Question; value: unknown; onChange: (value: unknown) => void
+/** The right control for a field's kind of answer. With `live`, text is passed on as it is typed, for forms with their own Save button. */
+export function AnswerInput({ question: { name, type, options }, value: saved, onChange, live }: {
+  question: Question; value: unknown; onChange: (value: unknown) => void; live?: boolean
 }) {
-  if (type === 'checkbox') return <Toggle title={name} on={value === true} onChange={onChange} />
+  // Taps show at once, so a second quick tap builds on the first.
+  const [tapped, setTapped] = useState<{ value: unknown }>()
+  const [invalid, setInvalid] = useState(false)
+  const value = tapped ? tapped.value : saved
+  const tap = (next: unknown) => {
+    setTapped({ value: next })
+    onChange(next)
+  }
+  if (type === 'checkbox') return <Toggle title={name} on={value === true} onChange={tap} />
   if (type === 'choice' || type === 'multi_choice') {
     const chosen = Array.isArray(value) ? value : []
     return (
       <Label title={name}>
         <Row wrap gap={8}>
           {options.map((option) => type === 'choice'
-            ? <Chip key={option} title={option} on={value === option} onPress={() => onChange(value === option ? null : option)} />
-            : <Chip key={option} title={option} on={chosen.includes(option)} onPress={() => onChange(toggle(chosen, option))} />)}
+            ? <Chip key={option} title={option} on={value === option} onPress={() => tap(value === option ? null : option)} />
+            : <Chip key={option} title={option} on={chosen.includes(option)} onPress={() => tap(toggle(chosen, option))} />)}
         </Row>
       </Label>
     )
@@ -49,14 +56,26 @@ export function AnswerInput({ question: { name, type, options }, value, onChange
   if (type === 'date' && value)
     return (
       <Row style={{ alignItems: 'flex-end' }}>
-        <DateField title={name} mode="date" value={new Date(`${value}T12:00`)} onChange={(date) => onChange(date.toLocaleDateString('en-CA'))} />
-        <Chip title="Clear" onPress={() => onChange(null)} />
+        <DateField title={name} mode="date" value={new Date(`${value}T12:00`)} onChange={(date) => tap(date.toLocaleDateString('en-CA'))} />
+        <Chip title="Clear" onPress={() => tap(null)} />
       </Row>
     )
-  if (type === 'date') return <Label title={name}><Chip title="Pick a date" onPress={() => onChange(new Date().toLocaleDateString('en-CA'))} /></Label>
+  if (type === 'date') return <Label title={name}><Chip title="Pick a date" onPress={() => tap(new Date().toLocaleDateString('en-CA'))} /></Label>
+
+  const text = saved === null || saved === undefined ? '' : String(saved)
+  if (type === 'number')
+    return (
+      <Stack gap={4}>
+        <Field title={name} value={text} inputMode="decimal" onSave={(typed) => {
+          const number = toNumber(typed)
+          setInvalid(!!typed.trim() && number === null)
+          if (number !== null || !typed.trim()) onChange(number)
+        }} />
+        {invalid && <Notice>That was not a number, so it was not saved.</Notice>}
+      </Stack>
+    )
   return (
-    <Field title={name} value={value === null || value === undefined ? '' : String(value)} multiline={type === 'long_text'}
-      inputMode={keyboards[type as keyof typeof keyboards] ?? 'text'}
-      onSave={(text) => onChange(text.trim() === '' ? null : type === 'number' ? Number(text) : text.trim())} />
+    <Field title={name} value={text} multiline={type === 'long_text'} inputMode={type === 'phone' ? 'tel' : type === 'email' ? 'email' : 'text'}
+      {...(live ? { onChangeText: (typed: string) => onChange(typed || null) } : { onSave: (typed: string) => onChange(typed.trim() || null) })} />
   )
 }

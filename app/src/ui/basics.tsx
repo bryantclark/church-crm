@@ -1,6 +1,6 @@
 import type { Status } from '@church-cards/server/actions'
 import { Check, ChevronRight, Search, type LucideIcon } from 'lucide-react-native'
-import { useId, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import {
   Pressable, StyleSheet, Text, TextInput, View, type PressableProps, type StyleProp, type TextInputProps, type TextProps,
   type TextStyle, type ViewProps, type ViewStyle,
@@ -175,6 +175,10 @@ export const Label = ({ title, children, style }: { title: string; children: Rea
 export function Field({ title, value, onSave, onChangeText, style, ...props }: TextInputProps & { title: string; onSave?: (value: string) => void }) {
   const [draft, setDraft] = useState<string>()
   const id = useId()
+  // On a phone, tapping a button can close the box without leaving it first.
+  const pending = useRef<() => void>(undefined)
+  pending.current = draft !== undefined && draft !== value ? () => onSave?.(draft) : undefined
+  useEffect(() => () => pending.current?.(), [])
   return (
     <Label title={title} style={style as ViewStyle}>
       <TextInput
@@ -184,7 +188,7 @@ export function Field({ title, value, onSave, onChangeText, style, ...props }: T
         value={draft ?? value}
         onChangeText={onSave ? setDraft : onChangeText}
         onBlur={() => {
-          if (draft !== undefined && draft !== value) onSave?.(draft)
+          pending.current?.()
           setDraft(undefined)
         }}
         {...props}

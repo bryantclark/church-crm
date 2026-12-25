@@ -147,8 +147,8 @@ select eq('sees only the active outing''s houses', count(*), 3::bigint) from hou
 select eq('no gate code', count(*), 0::bigint) from field_value where house_id is not null;
 select eq('skips members, not hidden ones', array_agg(address), '{1 Oak St}') from outing_map(id(1)) where skip;
 select eq('ended outing map is gone', count(*), 0::bigint) from outing_map(id(2));
-insert into visit (id, house_id, outing_id) values (id(1), id(3), id(1)) on conflict do nothing;
-insert into visit (id, house_id, outing_id) values (id(1), id(3), id(1)) on conflict do nothing;
+insert into visit (id, house_id, outing_id) values (id(1), id(3), id(1)) on conflict (id) do nothing;
+insert into visit (id, house_id, outing_id) values (id(1), id(3), id(1)) on conflict (id) do nothing;
 select eq('retrying an upload does not duplicate', count(*), 1::bigint) from visit;
 insert into field_value (field_id, visit_id, value) values (id(3), id(1), '"bible"');
 select eq('answers a survey', count(*), 1::bigint) from field_value where visit_id = id(1);
@@ -212,7 +212,7 @@ set local role ai;
 select eq('can read no table', string_agg(relname, ','), null) from pg_class
   where relnamespace = 'public'::regnamespace and relkind in ('r', 'v', 'm') and has_table_privilege('ai', oid, 'select')
     and relname not in ('spatial_ref_sys', 'geometry_columns', 'geography_columns');
-select eq('can call only its six functions', array_agg(proname::text order by proname), '{ai_attendance,ai_book,ai_church,ai_people,ai_suggest,ai_travel}')
+select eq('can call only its eight functions', array_agg(proname::text order by proname), '{ai_attendance,ai_book,ai_church,ai_people,ai_save_survey,ai_suggest,ai_surveys,ai_travel}')
   from pg_proc p where pronamespace = 'public'::regnamespace and has_function_privilege('ai', p.oid, 'execute')
     and xmin = (select xmin from pg_proc where proname = 'ai_people');
 select denied('cannot read names', 'select name from person');
@@ -233,14 +233,23 @@ select ai_book(array_agg(ticket), array_agg('2030-01-01 15:00+00'::timestamptz))
 select eq('travel times are rough and skip hidden addresses', array_agg(minutes), '{5}') from ai_travel(array(select ticket from seen));
 select denied('one bad ticket stops the whole booking',
   (select format('select ai_book(%L, %L)', array[ticket, 'P0'], array[now(), now()]) from seen limit 1));
+select ai_save_survey(null, 'Door survey', '[{"question":"Home church?","type":"choice","choices":["Yes","No"]}]') as survey \gset
+select ai_save_survey(:'survey', 'Door survey', '[{"question":"Prayer needs","type":"long_text","choices":[]},{"question":"Home church?","type":"choice","choices":["No","Looking"]}]');
+select eq('saves a survey and keeps old choices', questions::jsonb,
+  '[{"question":"Prayer needs","type":"long_text","choices":[]},{"question":"Home church?","type":"choice","choices":["Yes","No","Looking"]}]')
+  from ai_surveys() where id = :'survey';
+select denied('cannot change the kind of a question', $$select ai_save_survey(null, 'X', '[{"question":"Home church?","type":"text","choices":[]}]')$$);
 select denied('a made-up ticket fails', $$select ai_suggest('visit', '{P000000000000}', 'x')$$);
 select login(2);
 select eq('another user gets different tickets', count(*), 0::bigint) from ai_people() join seen using (ticket);
 select denied('and cannot use mine', (select format('select ai_suggest(%L, %L, %L)', 'visit', array[ticket], 'x') from seen limit 1));
 select login(3);
 select eq('visitation gets nothing', count(*), 0::bigint) from ai_people();
+select eq('nor surveys', count(*), 0::bigint) from ai_surveys();
+select denied('and cannot save one', $$select ai_save_survey(null, 'X', '[]')$$);
 select login(7, 2);
 select eq('nor does another church', count(*), 0::bigint) from ai_people();
+select denied('which cannot change our survey', format('select ai_save_survey(%L, %L, %L)', :'survey', 'X', '[]'));
 reset role;
 set local role app;
 select login(1);
@@ -248,7 +257,7 @@ select eq('the pastor sees who it was', array_agg(p.name), '{Ann}')
   from suggestion s join person p on p.id = s.person_id where s.batch_id = :'batch';
 select eq('and the booked visit, moved not doubled', array_agg(p.name || ' ' || extract(hour from starts_at at time zone 'utc')), '{"Ann 15"}')
   from assignment a join person p on p.id = a.person_id where user_id = id(1);
-select eq('and what the assistant did', array_agg(distinct action), '{ai_book,ai_people,ai_suggest,ai_travel}') from access_log;
+select eq('and what the assistant did', array_agg(distinct action), '{ai_book,ai_people,ai_save_survey,ai_suggest,ai_travel}') from access_log;
 select login(2);
 select eq('others do not see my suggestions', count(*), 0::bigint) from suggestion;
 select login(1);

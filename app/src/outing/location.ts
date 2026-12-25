@@ -10,10 +10,11 @@ TaskManager.defineTask<{ locations: Location.LocationObject[] }>(task, async ({ 
     listener?.({ lon: coords.longitude, lat: coords.latitude, accuracy: coords.accuracy ?? 100, at: timestamp })
 })
 
-/** Follows the phone's location, also with the screen off, until the returned function is called. */
-export async function follow(onSample: (sample: Sample) => void): Promise<() => void> {
+/** Follows the phone's location, also with the screen off, until aborted. Fails when the user does not allow it. */
+export async function follow(onSample: (sample: Sample) => void, signal: AbortSignal) {
   const { granted } = await Location.requestForegroundPermissionsAsync()
   if (!granted) throw new Error('Turn on location for Church Cards in your phone’s settings, or mark houses by tapping them.')
+  if (signal.aborted) return
   listener = onSample
   await Location.startLocationUpdatesAsync(task, {
     accuracy: Location.Accuracy.BestForNavigation,
@@ -27,10 +28,12 @@ export async function follow(onSample: (sample: Sample) => void): Promise<() => 
       killServiceOnDestroy: true,
     },
   })
-  return () => {
-    listener = null
-    void Location.stopLocationUpdatesAsync(task)
+  const stop = () => {
+    if (listener === onSample) listener = null
+    if (!listener) void Location.stopLocationUpdatesAsync(task)
   }
+  if (signal.aborted) stop()
+  else signal.addEventListener('abort', stop)
 }
 
 // Stop tracking left over from a time the app was closed mid-outing.

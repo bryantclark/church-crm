@@ -1,9 +1,10 @@
 import type { Role } from '@church-cards/server/actions'
 import { useState } from 'react'
-import { signOut } from '../lib/api'
-import { queries } from '../lib/api'
+import { queries, signOut } from '../lib/api'
+import { plural } from '../lib/format'
 import { roleNames, roleSees, useMe } from '../lib/roles'
 import { setSession, useSession } from '../lib/session'
+import { useUnsent } from '../outing/store'
 import { Avatar, Button, Grow, Item, Link, Row, Stack, Sun, T, Tap } from './basics'
 import { Glass } from './Glass'
 import { Options, Sheet } from './Sheet'
@@ -13,11 +14,19 @@ export function viewAs(role: Role | null) {
   void queries.resetQueries()
 }
 
+/** Signing out erases an outing from this phone, so it says so when visits have not been sent yet. */
+export function SignOutButton({ onPress }: { onPress?: () => void }) {
+  const unsent = useUnsent()
+  return <Button title={unsent ? `Sign out and lose ${plural(unsent, 'unsent visit')}` : 'Sign out'} kind={unsent ? 'danger' : 'plain'}
+    onPress={() => { onPress?.(); void signOut() }} />
+}
+
 /** Your church and role. A pastor can also see the app as any other role. */
 export function AccountButton({ row }: { row?: boolean }) {
   const [open, setOpen] = useState(false)
   const { church, churches, roles, isPastor } = useMe()
   const { viewAs: viewing } = useSession()
+  const unsent = useUnsent()
   if (!church) return null
   const roleText = roles.map((role) => roleNames[role]).join(', ')
   return (
@@ -38,8 +47,8 @@ export function AccountButton({ row }: { row?: boolean }) {
               <Item key={role} first={!index}><Grow><T weight={600}>{roleNames[role]}</T><T as="small">{roleSees[role]}</T></Grow></Item>
             ))}
         <Stack style={{ padding: 18 }}>
-          {churches!.length > 1 && <Button title="Switch church" onPress={() => { setOpen(false); setSession({ church: null, viewAs: null }); queries.clear() }} />}
-          <Button title="Sign out" onPress={() => { setOpen(false); void signOut() }} />
+          {churches!.length > 1 && <Button title={unsent ? `Switch church and lose ${plural(unsent, 'unsent visit')}` : 'Switch church'} onPress={() => { setOpen(false); setSession({ church: null, viewAs: null }); queries.clear() }} />}
+          <SignOutButton onPress={() => setOpen(false)} />
         </Stack>
       </Sheet>
     </>

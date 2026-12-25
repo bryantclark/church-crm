@@ -7,7 +7,7 @@ Contact cards, attendance, visits and door-to-door outreach for churches, on the
 - **Visits:** who is visiting whom, the shortest route, and events in your own calendar
 - **Outings:** houses mark themselves as you walk, with or without a signal
 - **Roles** that the database enforces, so volunteers see only what they need
-- **Assistants:** Claude can spot who is drifting away and book visits without ever seeing a name
+- **Assistants:** Claude can spot who is drifting away, book visits and write surveys without ever seeing a name
 
 [Host it](docs/hosting.md) · [How it is designed](docs/design.md) · [What is built and what is left](docs/plan.md)
 

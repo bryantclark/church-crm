@@ -20,10 +20,10 @@ export const listVisits = action(z.void(), (sql) => sql<Visit[]>`
   where a.completed_at is null order by a.starts_at nulls last, a.due_on nulls last, p.name`)
 
 export const assignVisit = action(
-  z.object({ personId: z.uuid(), userId: z.uuid(), startsAt: z.coerce.date().nullable().default(null) }),
-  async (sql, visit) => {
-    await sql`insert into assignment ${sql(visit)}
-      on conflict (person_id, user_id) where completed_at is null do update set starts_at = excluded.starts_at`
+  z.object({ personId: z.uuid(), userId: z.uuid(), startsAt: z.coerce.date().optional() }),
+  async (sql, { startsAt = null, ...visit }) => {
+    await sql`insert into assignment ${sql({ ...visit, startsAt })}
+      on conflict (person_id, user_id) where completed_at is null do update set starts_at = coalesce(excluded.starts_at, assignment.starts_at)`
   },
   syncCalendar,
 )
@@ -42,7 +42,8 @@ type Stop = Point & { id: string; name: string | null; address: string }
 /** The shortest order to visit these people. Anyone without a usable address comes back in `missing`. */
 export const planRoute = action(
   z.object({ personIds: z.array(z.uuid()).max(60), start: z.object({ lon: z.number(), lat: z.number() }).optional() }),
-  async (sql, { personIds, start }) => {
+  async (sql, { personIds: ids, start }) => {
+    const personIds = [...new Set(ids)]
     const stops = await sql<Stop[]>`
       select distinct on (person_id) person_id as id, name, concat_ws(' ', address, nullif(unit, '')) as address,
              st_x(location::geometry) as lon, st_y(location::geometry) as lat

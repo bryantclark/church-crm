@@ -2,11 +2,11 @@ import { z } from 'zod'
 import { action, one } from '../action.ts'
 
 const target = z.enum(['person', 'house', 'visit'])
-const type = z.enum(['text', 'long_text', 'number', 'date', 'phone', 'email', 'checkbox', 'choice', 'multi_choice'])
+export const fieldType = z.enum(['text', 'long_text', 'number', 'date', 'phone', 'email', 'checkbox', 'choice', 'multi_choice'])
 const viewer = z.enum(['pastor', 'admin', 'visitation', 'outreach'])
 
 export type Field = {
-  id: string; appliesTo: z.infer<typeof target>; name: string; type: z.infer<typeof type>
+  id: string; appliesTo: z.infer<typeof target>; name: string; type: z.infer<typeof fieldType>
   options: string[]; visibleTo: z.infer<typeof viewer>[]; position: number
 }
 
@@ -19,7 +19,7 @@ export const saveField = action(
     id: z.uuid().optional(),
     appliesTo: target,
     name: z.string().trim().min(1),
-    type,
+    type: fieldType,
     options: z.array(z.string().trim().min(1)).default([]),
     visibleTo: z.array(viewer),
   }),

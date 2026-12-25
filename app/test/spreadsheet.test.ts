@@ -22,7 +22,21 @@ test('reads a messy spreadsheet', () => {
     { name: 'Bo', status: 'member', answers: {} },
     { name: 'Cy Lee', status: 'member', answers: {} },
   ])
-  expect(problems).toEqual({ noName: 1, badAddress: 1, badAnswer: 1 })
+  expect(problems).toEqual({ noName: 1, badAddress: 1, badAnswer: 1, badStatus: 0 })
+})
+
+test('does not guess when a cell is unclear', () => {
+  const fields = [
+    { id: 'b', name: 'Birthday', type: 'date' as const, options: [] },
+    { id: 's', name: 'Serving', type: 'multi_choice' as const, options: ['Choir', 'Ushers'] },
+    { id: 'n', name: 'Pledge', type: 'number' as const, options: [] },
+  ]
+  const { people, problems } = toPeople([
+    ['Al', 'Non-member', '12/2/38', 'Choir; Nursery', '1,200'], ['Bea', 'Guest', '5/6/08', 'choir, ushers', 'lots'], ['Cy', 'Members', '', '', ''],
+  ], ['name', 'status', 'b', 's', 'n'], fields)
+  expect(people.map(({ status }) => status)).toEqual(['visitor', 'visitor', 'member'])
+  expect(people.map(({ answers }) => answers)).toEqual([{ b: '1938-12-02', n: 1200 }, { b: '2008-05-06', s: ['Choir', 'Ushers'] }, {}])
+  expect(problems).toEqual({ noName: 0, badAddress: 0, badAnswer: 2, badStatus: 1 })
 })
 
 test('writes a spreadsheet that cannot run formulas', () => {

@@ -1,3 +1,4 @@
+import { router, useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
 import { useAction, useChange, type Input, type Output } from '../lib/api'
 import { plural, toggle } from '../lib/format'
@@ -18,7 +19,14 @@ export default function Fields() {
   const { data: forms = [] } = useAction('listForms')
   const { pastor } = useMe()
   const [open, setOpen] = useState<CardField>()
-  const [form, setForm] = useState<Pick<Form, 'name' | 'fieldIds'> & { id?: string }>()
+  const [picked, setForm] = useState<Pick<Form, 'name' | 'fieldIds'> & { id?: string }>()
+  // An assistant links here to show the survey it wrote.
+  const { survey } = useLocalSearchParams<{ survey?: string }>()
+  const form = picked ?? forms.find(({ id }) => id === survey)
+  const closeForm = () => {
+    setForm(undefined)
+    router.setParams({ survey: undefined })
+  }
   const heading = (title: string, onAdd: () => void, add: string) =>
     <Row style={{ paddingHorizontal: 4 }}><Grow><T as="h3">{title}</T></Grow><Link title={add} onPress={onAdd} /></Row>
 
@@ -45,8 +53,8 @@ export default function Fields() {
       <Sheet title={open?.id ? 'Change field' : 'New field'} open={!!open} onClose={() => setOpen(undefined)}>
         {open && <EditField start={open} onDone={() => setOpen(undefined)} />}
       </Sheet>
-      <Sheet title={form?.id ? 'Change survey' : 'New survey'} open={!!form} onClose={() => setForm(undefined)}>
-        {form && <EditForm start={form} questions={fields.filter(({ appliesTo }) => appliesTo === 'visit')} onDone={() => setForm(undefined)} />}
+      <Sheet title={form?.id ? 'Change survey' : 'New survey'} open={!!form} onClose={closeForm}>
+        {form && <EditForm start={form} questions={fields.filter(({ appliesTo }) => appliesTo === 'visit')} onDone={closeForm} />}
       </Sheet>
     </Screen>
   )

@@ -12,6 +12,12 @@ export const matches = (text: string, ...values: (string | null | undefined)[]) 
   values.join(' ').toLowerCase().includes(text.trim().toLowerCase())
 export const toggle = <T>(list: T[], item: T) => (list.includes(item) ? list.filter((other) => other !== item) : [...list, item])
 
+/** "1,200" and "$1,200" as 1200, or null when it is not a number. */
+export function toNumber(text: string) {
+  const number = Number(text.replace(/[$,\s]/g, '') || NaN)
+  return Number.isFinite(number) ? number : null
+}
+
 type When = string | Date
 const formatter = (options: Intl.DateTimeFormatOptions) => {
   const format = new Intl.DateTimeFormat('en-US', options)

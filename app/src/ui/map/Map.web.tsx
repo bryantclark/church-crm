@@ -13,7 +13,7 @@ export function Map(props: MapProps) {
   const [map, setMap] = useState<MapLibre>()
 
   useEffect(() => {
-    const { center, zoom } = { ...unitedStates, ...latest.current }
+    const { center, zoom = 17 } = latest.current.center ? latest.current : unitedStates
     const created = new MapLibre({
       container: element.current!, style: mapStyle, center, zoom, attributionControl: { compact: true }, dragRotate: false,
       cooperativeGestures: latest.current.inPage,

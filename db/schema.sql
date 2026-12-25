@@ -248,7 +248,7 @@ create table visit (
   visited_at timestamptz not null default now(),
   result visit_result,
   unique (church_id, id),
-  unique (outing_id, house_id, user_id),
+  unique (outing_id, house_id, user_id) deferrable initially deferred, -- so one upload can swap two visits
   foreign key (church_id, house_id) references house (church_id, id) on delete cascade,
   foreign key (outing_id, house_id) references outing_house (outing_id, house_id)
 );
@@ -510,9 +510,9 @@ begin
   return church;
 end $$;
 
-create function my_churches() returns table (id uuid, name text, roles staff_role[])
+create function my_churches() returns table (id uuid, name text, roles staff_role[], assistants boolean)
   language sql stable security definer set search_path = public, pg_temp as $$
-  select c.id, c.name, array_agg(m.role order by m.role) from church c join membership m on m.church_id = c.id
+  select c.id, c.name, array_agg(m.role order by m.role), exists (select from ai_access a where a.church_id = c.id) from church c join membership m on m.church_id = c.id
   where m.user_id = me() group by c.id order by c.name
 $$;
 
@@ -559,7 +559,7 @@ create function outing_map(outing uuid)
          h.do_not_visit_at is not null,
          exists (select from residence r join person p on p.id = r.person_id
                  where r.house_id = h.id and not r.hidden and p.status in ('regular', 'member')),
-         exists (select from visit v where v.house_id = h.id and v.outing_id = oh.outing_id)
+         exists (select from visit v where v.house_id = h.id and v.outing_id = oh.outing_id and v.user_id is distinct from me())
   from outing_house oh join house h on h.id = oh.house_id
   where oh.outing_id = outing and oh.church_id = current_church()
     and (has_role('pastor', 'admin') or outing = any (my_outings()))
@@ -770,6 +770,54 @@ create function ai_suggest(action suggestion_action, tickets text[], reason text
   select id from batch
 $$;
 
+-- Surveys hold questions, not answers. Questions volunteers cannot see are left out.
+create function ai_surveys() returns table (id uuid, name text, questions json)
+  language sql stable security definer set search_path = public, pg_temp as $$
+  select s.id, s.name, coalesce(json_agg(json_build_object('question', q.name, 'type', q.type, 'choices', q.options)
+    order by x.position) filter (where q.id is not null), '[]')
+  from form s left join form_field x on x.form_id = s.id
+  left join field q on q.id = x.field_id and not q.archived and 'outreach' = any (q.visible_to)
+  where s.church_id = current_church() and (select ai_key()) is not null
+  group by s.id order by s.name
+$$;
+
+-- Adds a survey, or replaces the questions of one. A question asked before is used again with its answers,
+-- so it can gain choices but not lose any or change its kind.
+create function ai_save_survey(survey uuid, title text, questions jsonb) returns uuid
+  language plpgsql security definer set search_path = public, pg_temp as $$
+begin
+  if ai_key() is null then raise insufficient_privilege; end if;
+  insert into access_log (action) values ('ai_save_survey');
+  if survey is null then
+    insert into form (name) values (title) returning id into survey;
+  else
+    update form set name = title where id = survey and church_id = current_church();
+    if not found then raise 'Unknown survey'; end if;
+  end if;
+
+  create temp table asked on commit drop as
+    select q ->> 'question' as name, (q ->> 'type')::field_type as type, n::int as position,
+           array(select jsonb_array_elements_text(q -> 'choices')) as options
+    from jsonb_array_elements(questions) with ordinality t (q, n);
+  insert into field (applies_to, name, type, options, visible_to, position)
+    select 'visit', name, type, options, '{pastor,admin,outreach}', position from asked
+    on conflict (church_id, applies_to, name) do update
+      set archived = false, options = field.options || array(select unnest(excluded.options) except select unnest(field.options))
+      where field.type = excluded.type and 'outreach' = any (field.visible_to);
+
+  delete from form_field x using field q
+    where x.form_id = survey and q.id = x.field_id and 'outreach' = any (q.visible_to);
+  insert into form_field (form_id, field_id, position)
+    select survey, q.id, asked.position from asked join field q using (name, type)
+    where q.church_id = current_church() and q.applies_to = 'visit' and 'outreach' = any (q.visible_to);
+  if (select count(*) from asked) > (select count(*) from form_field x join asked a on x.form_id = survey and x.position = a.position
+                                     join field q on q.id = x.field_id and q.name = a.name) then
+    raise 'One of these questions already exists with a different kind of answer. Word it differently.';
+  end if;
+  drop table asked;
+  return survey;
+end $$;
+
 
 -- Triggers and cleanup ---------------------------------------------------------------------------
 
@@ -829,4 +877,4 @@ revoke update, delete on access_log from app;
 grant execute on all functions in schema public to app;
 revoke execute on function unflag(uuid) from app;
 grant execute on function ai_church(), ai_people(), ai_attendance(), ai_travel(text[]), ai_book(text[], timestamptz[]),
-  ai_suggest(suggestion_action, text[], text) to ai;
+  ai_suggest(suggestion_action, text[], text), ai_surveys(), ai_save_survey(uuid, text, jsonb) to ai;

@@ -4,12 +4,13 @@ set -e
 cd "$(dirname "$0")/.."
 [ ! -e .env ] || { echo '.env already exists. Its passwords match your database, so it was left alone.'; exit 1; }
 ask() { printf '%s: ' "$1" >&2; read -r answer; echo "$answer"; }
+quote() { printf "'%s'" "$(printf %s "$1" | sed "s/'/\\\\'/g")"; }
 random() { openssl rand -hex 24; }
 
 umask 077
 cat > .env <<END
 DOMAIN=$(ask 'Web address, such as cards.mychurch.org')
-SMTP_URL=$(ask 'Mail server, such as smtps://user:password@smtp.example.com')
+SMTP_URL=$(quote "$(ask 'Mail server, such as smtps://user:password@smtp.example.com')")
 MAIL_FROM="Church Cards <$(ask 'Send email from, such as cards@mychurch.org')>"
 SECRET=$(random)
 POSTGRES_PASSWORD=$(random)

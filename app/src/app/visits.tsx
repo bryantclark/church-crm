@@ -28,7 +28,7 @@ export default function Visits() {
           </Row>
         </Item>
       )} />}
-      {!!visits?.length && <Button title="Plan a route" onPress={() => router.push({ pathname: '/route', params: { people: visits.map(({ personId }) => personId).join() } })} />}
+      {!!visits?.length && <Button title="Plan a route" onPress={() => router.push({ pathname: '/route', params: { people: [...new Set(visits.map(({ personId }) => personId))].join() } })} />}
       <Sheet title={timing ? nameOf(timing.name) : ''} open={!!timing} onClose={() => setTiming(undefined)}>
         {timing && <When visit={timing} onDone={() => setTiming(undefined)} onCancelVisit={() => { cancel.mutate({ id: timing.id }); setTiming(undefined) }} />}
       </Sheet>

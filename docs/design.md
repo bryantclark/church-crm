@@ -57,7 +57,7 @@ The database cannot handle these, so the app must:
 | Church map and visitation route | `mapped_person` view, which leaves out hidden addresses |
 | Meeting place closest to everyone | PostGIS `st_geometricmedian` over `mapped_person` (straight-line distance) |
 | Volunteer's map | `outing_map()` |
-| What an assistant can use | `ai_people()`, `ai_attendance()`, `ai_travel()`, `ai_book()`, `ai_suggest()` |
+| What an assistant can use | `ai_people()`, `ai_attendance()`, `ai_travel()`, `ai_book()`, `ai_suggest()`, `ai_surveys()`, `ai_save_survey()` |
 | Expiry and deletion | `purge()`, run daily by the server |
 
 ## API and MCP
@@ -89,17 +89,18 @@ The MCP server uses its own database login, `ai`. That login cannot read any tab
 | `attendance_totals` | People per week, blank under 5 | |
 | `travel_times` | Rough minutes between tickets | |
 | `book_visits` | That it worked | The visit in their app and calendar |
+| `list_surveys`, `save_survey` | The questions and choices, never an answer | The survey, ready to pick for an outing |
 | `show_people` | A link | The real cards |
 | `suggest` a visit, route or meeting place | A link | Real cards, a real map, and an approve button |
 
-Never available to an assistant, even as a ticket: notes, custom fields, addresses, contacts from outreach, roles, exports and deletion.
+Never available to an assistant, even as a ticket: notes, card fields, survey answers, addresses, contacts from outreach, roles, exports and deletion.
 
 Rules worth knowing:
 
 - **Off by default.** Only a pastor can turn it on. Only pastors and admins can connect an assistant.
 - **Anyone can be left out** with `hide_from_ai` on their card.
 - **Tickets differ per user and change daily,** so they cannot be used to follow someone over time.
-- **An assistant can only change the user's own visits.** Anything else is a suggestion until the user taps approve in the app.
+- **An assistant can only change the user's own visits and the wording of surveys.** It never sees survey answers, and cannot remove a choice or change a question's kind, so past answers stay intact. Anything else is a suggestion until the user taps approve in the app.
 - **Every use is logged,** and the pastor can see it.
 - **The pastor can see the app as any other role,** and sees exactly what that role would. The database applies it, not the screens.
 - **Regular alerts do not need an assistant.** "Away 3 weeks" is built into the app. An assistant adds the less obvious patterns.
@@ -121,7 +122,7 @@ Steps of 5 minutes cover about 2 miles, which is enough to group visits but not 
 
 ### Showing names in the chat
 
-`show_people`, `suggest` and `book_visits` return a link, which works in any assistant. In Claude they also open a panel beside the chat, using the MCP Apps extension. The panel holds a frame of our own website, where the user signs in once with an emailed code. Names go straight from our server to that frame, so they never pass through the assistant's company. An assistant that does not allow the frame gets a button that opens the website instead.
+`show_people`, `suggest`, `book_visits` and `save_survey` return a link, which works in any assistant. In Claude they also open a panel beside the chat, using the MCP Apps extension. The panel holds a frame of our own website, where the user signs in once with an emailed code. Names go straight from our server to that frame, so they never pass through the assistant's company. An assistant that does not allow the frame gets a button that opens the website instead.
 
 This has been tested with an MCP client, but not yet inside Claude itself.
 

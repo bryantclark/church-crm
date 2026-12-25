@@ -79,8 +79,10 @@ export const savePerson = action(
 
 async function moveTo(sql: Sql, person: string, address: z.infer<typeof addressInput> | null) {
   const house = address && (await saveHouse(sql, address))
-  await sql`delete from residence where person_id = ${person} and house_id is distinct from ${house}`
-  if (house) await sql`insert into residence (person_id, house_id) values (${person}, ${house}) on conflict do nothing`
+  const left = await sql<{ hidden: boolean }[]>`
+    delete from residence where person_id = ${person} and house_id is distinct from ${house} returning hidden`
+  // Someone whose address is hidden stays hidden after a move.
+  if (house) await sql`insert into residence ${sql({ personId: person, houseId: house, hidden: left.some(({ hidden }) => hidden) })} on conflict do nothing`
 }
 
 export const deletePerson = action(z.object({ id: z.uuid() }), async (sql, { id }) => {

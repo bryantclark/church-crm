@@ -1,7 +1,7 @@
 import type { Sample } from './track'
 
-/** Follows the location while the page is open. A website cannot do this with the screen off, so it keeps the screen on. */
-export function follow(onSample: (sample: Sample) => void): Promise<() => void> {
+/** Follows the location until aborted, while the page is open. Fails when the user does not allow it. A website cannot do this with the screen off, so it keeps the screen on. */
+export function follow(onSample: (sample: Sample) => void, signal: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
     let lock: WakeLockSentinel | undefined
     const stayAwake = () => {
@@ -14,10 +14,11 @@ export function follow(onSample: (sample: Sample) => void): Promise<() => void> 
       ({ code }) => { if (code === 1) reject(new Error('Allow location for this website, or mark houses by tapping them.')) },
       { enableHighAccuracy: true, maximumAge: 1000 },
     )
-    resolve(() => {
+    signal.addEventListener('abort', () => {
       navigator.geolocation.clearWatch(watch)
       document.removeEventListener('visibilitychange', stayAwake)
       void lock?.release()
+      resolve()
     })
   })
 }

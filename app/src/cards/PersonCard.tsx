@@ -18,6 +18,7 @@ export function PersonCard({ id, startEditing = false, onDeleted }: { id: string
   const [editing, setEditing] = useState(startEditing)
   const [moving, setMoving] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const [askingConsent, setAskingConsent] = useState(false)
   const save = useChange('savePerson')
   const remove = useChange('deletePerson', () => (onDeleted ? onDeleted() : router.back()))
   if (!person) return <Problem error={error} />
@@ -47,8 +48,14 @@ export function PersonCard({ id, startEditing = false, onDeleted }: { id: string
               : null}
             {(person.status !== 'contact' || person.consentAt || person.name) &&
               <Field title="Name, or leave blank" value={person.name ?? ''} onSave={(name) => edit({ name })} autoCapitalize="words" autoFocus={!person.name} />}
-            <Select title="Status" value={person.status} onChange={(status) => edit({ status })}
+            <Select title="Status" value={person.status}
+              onChange={(status) => { const ask = status === 'contact' && !!person.name && !person.consentAt; setAskingConsent(ask); if (!ask) edit({ status }) }}
               options={(Object.keys(statusNames) as Status[]).map((value) => ({ value, name: statusNames[value] }))} />
+            {askingConsent && <>
+              <T>A contact is someone met through outreach. Did they agree we can keep their name?</T>
+              <Row><Button kind="main" title="They agreed" onPress={() => { edit({ status: 'contact', consent: true }); setAskingConsent(false) }} />
+                <Button title="Leave it off" onPress={() => { edit({ status: 'contact', name: null }); setAskingConsent(false) }} /></Row>
+            </>}
           </Stack>
         )}
         <View style={{ paddingHorizontal: 20, paddingBottom: 20 }}>
@@ -102,11 +109,11 @@ export function PersonCard({ id, startEditing = false, onDeleted }: { id: string
   )
 }
 
-function Assign({ personId, assignments }: { personId: string; assignments: { id: string; name: string; startsAt: string | null }[] }) {
+function Assign({ personId, assignments }: { personId: string; assignments: { id: string; userId: string; name: string; startsAt: string | null }[] }) {
   const { data: staff = [] } = useAction('listStaff')
   const assign = useChange('assignVisit')
   const cancel = useChange('cancelVisit')
-  const visitors = staff.filter(({ roles }) => roles.some((role) => role !== 'attendance' && role !== 'outreach'))
+  const visitors = staff.filter(({ id, roles }) => !assignments.some(({ userId }) => userId === id) && roles.some((role) => role !== 'attendance' && role !== 'outreach'))
   return (
     <Panel pad>
       {assignments.map(({ id, name, startsAt }) => (

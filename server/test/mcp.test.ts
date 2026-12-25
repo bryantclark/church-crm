@@ -92,7 +92,7 @@ test('needs a token, and a church that allows assistants', async () => {
   await it.as.pastor('allowAssistants', { allow: true })
   const { client } = await assistant(token)
   expect((await client.listTools()).tools.map((t) => t.name).sort())
-    .toEqual(['attendance_totals', 'book_visits', 'list_people', 'show_people', 'suggest', 'travel_times'])
+    .toEqual(['attendance_totals', 'book_visits', 'list_people', 'list_surveys', 'save_survey', 'show_people', 'suggest', 'travel_times'])
 })
 
 test('users cannot register connected apps by hand', async () => {
@@ -141,6 +141,21 @@ describe('with assistants on', () => {
     const shown = await call('show_people', { tickets: [ticket] })
     expect(await it.as.pastor('listSuggestions')).toEqual([])
     expect(await it.as.pastor('listSuggestions', { batchId: shown.url.split('/').at(-1) })).toMatchObject([{ action: 'look' }])
+  })
+
+  test('writes a survey volunteers can fill in', async () => {
+    const { call } = await assistant(token)
+    const looking = { question: 'Looking for a church?', type: 'choice', choices: ['Yes', 'No'] }
+    const { url } = await call('save_survey', { name: 'Spring walk', questions: [looking, { question: 'How can we pray?', type: 'long_text' }] })
+    const id = url.split('=').at(-1)
+    const survey = async () => (await call('list_surveys')).find((one: any) => one.id === id)
+    expect(await survey()).toMatchObject({ name: 'Spring walk', questions: [looking, { question: 'How can we pray?' }] })
+    expect((await it.as.pastor('listForms')).find((one: any) => one.id === id).fieldIds).toHaveLength(2)
+
+    await call('save_survey', { id, name: 'Summer walk', questions: [looking] })
+    expect(await survey()).toMatchObject({ name: 'Summer walk', questions: [looking] })
+    await expect(call('save_survey', { name: 'X', questions: [{ ...looking, choices: [] }] })).rejects.toThrow('Give choices')
+    await expect(call('save_survey', { name: 'X', questions: [{ question: looking.question, type: 'text' }] })).rejects.toThrow('Word it differently')
   })
 
   test('the panel frames our own page and nothing else', async () => {

@@ -109,7 +109,7 @@ function Plan({ existing, forms, church, fields, volunteers }: {
             </Row></Label>
             <Select title="Survey" value={formId} onChange={setFormId}
               options={[{ value: null, name: 'No survey' }, ...forms.map(({ id, name, fieldIds }) => ({ value: id, name, about: plural(fieldIds.length, 'question') }))]} />
-            {extras.map((field) => <AnswerInput key={field.id} question={{ ...field, name: `${field.name}, at every house` }} value={defaults[field.id] ?? null}
+            {extras.map((field) => <AnswerInput live key={field.id} question={{ ...field, name: `${field.name}, at every house` }} value={defaults[field.id] ?? null}
               onChange={(value) => setDefaults({ ...defaults, [field.id]: value })} />)}
           </Panel>
           {!!missing && <Notice>{missing}</Notice>}

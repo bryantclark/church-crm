@@ -34,22 +34,26 @@ export default function LiveOuting() {
   const [me, setMe] = useState<Point>()
   const [picked, setPicked] = useState<string>()
   const [following, setFollowing] = useState(false)
-  const [finished, setFinished] = useState<Visit[]>()
-  const stop = useRef<() => void>(undefined)
+  const walk = useRef<AbortController>(undefined)
+  const before = useRef<{ visits: Visit[]; endsAt: string }>(undefined)
 
   useEffect(() => {
     openOuting(id).catch((reason: Error) => setError(reason.message))
-    return () => stop.current?.()
+    return () => walk.current?.abort()
   }, [id])
 
   const current = outing?.id === id ? outing : null
   const running = !!current && Date.parse(current.startsAt) <= Date.now() && Date.parse(current.endsAt) > Date.now()
+  const mine = visits.filter((visit) => visit.mine && !visit.removed)
+  if (current) before.current = { visits: mine, endsAt: current.endsAt }
 
   async function start() {
     const tracker = new Tracker<House>()
+    const controller = walk.current = new AbortController()
     setFollowing(true)
+    setError(undefined)
     try {
-      stop.current = await follow((sample) => {
+      await follow((sample) => {
         const houses = outingState().outing?.houses
         if (!houses) return pause()
         setMe(sample)
@@ -58,19 +62,20 @@ export default function LiveOuting() {
           mark(house)
           setPicked(undefined)
         }
-      })
+      }, controller.signal)
     } catch (reason) {
-      setFollowing(false)
+      pause()
       setError((reason as Error).message)
     }
   }
   const pause = () => {
-    stop.current?.()
-    stop.current = undefined
+    walk.current?.abort()
     setFollowing(false)
   }
 
-  if (finished) return <Finished visits={finished} onBack={running ? () => { setFinished(undefined); void openOuting(id) } : undefined} />
+  if (!current && before.current)
+    return <Finished visits={before.current.visits} onBack={Date.parse(before.current.endsAt) > Date.now()
+      ? () => openOuting(id).catch((reason: Error) => setError(reason.message)) : undefined} />
   if (!current) return <Screen back title="Outing">{error && <Notice>{error}</Notice>}</Screen>
   const upcoming = Date.parse(current.startsAt) > Date.now()
   if (!current.houses.length)
@@ -81,7 +86,6 @@ export default function LiveOuting() {
       </Screen>
     )
 
-  const mine = visits.filter((visit) => visit.mine && !visit.removed)
   const left = current.houses.filter((house) => kindOf(house) === 'open').length
   const latest = mine[0] && current.houses.find((house) => house.id === mine[0]!.houseId)
   const house = current.houses.find((one) => one.id === picked) ?? latest ?? (me && nearest(current.houses, me)[0]?.house)
@@ -94,7 +98,7 @@ export default function LiveOuting() {
       <Glass style={{ borderRadius: 999 }}><Chip title={`${plural(left, 'house')} left`} style={{ backgroundColor: 'transparent' }} disabled /></Glass>
       {lead && <Glass style={{ borderRadius: 999 }}><Chip title="Change" onPress={() => router.push(`/plan?id=${id}`)} style={{ backgroundColor: 'transparent' }} /></Glass>}
       {running && <Glass style={{ borderRadius: 999 }}><Chip title="Finish" style={{ backgroundColor: 'transparent' }}
-        onPress={() => { pause(); setFinished(mine); void finish() }} /></Glass>}
+        onPress={() => { pause(); void finish() }} /></Glass>}
     </Row>
   )
   const panel = (

@@ -2,7 +2,7 @@ import { Check, CircleCheckBig, Plus } from 'lucide-react-native'
 import { router } from 'expo-router'
 import { useState } from 'react'
 import { View } from 'react-native'
-import { call, queries, useAction, useChange, type Output } from '../lib/api'
+import { ApiError, call, queries, useAction, useChange, type Output } from '../lib/api'
 import { matches, nameOf, plural, shortDay, time } from '../lib/format'
 import { useMe } from '../lib/roles'
 import { uuid } from '../lib/uuid'
@@ -67,9 +67,18 @@ function Roster({ gathering, picker }: { gathering: Output<'listGatherings'>[num
   const gatheringId = gathering.id
   const key = ['getRoster', { gatheringId }]
   const { data: people = [], error } = useAction('getRoster', { gatheringId })
-  // Marks show at once. Without a signal they wait and send themselves later.
+  const [offline, setOffline] = useState(false)
+  // Marks show at once. Without a signal they keep trying until they are saved.
   const mark = useMutation({
     mutationFn: ({ id: personId, present }: Person) => call('markAttendance', { gatheringId, personId, present }),
+    networkMode: 'always',
+    retry: (_, error) => {
+      const noSignal = !(error instanceof ApiError)
+      setOffline(noSignal)
+      return noSignal
+    },
+    retryDelay: 3000,
+    onSuccess: () => setOffline(false),
     scope: { id: 'attendance' },
     onMutate: async (person) => {
       await queries.cancelQueries({ queryKey: key })
@@ -101,7 +110,7 @@ function Roster({ gathering, picker }: { gathering: Output<'listGatherings'>[num
           <T as="h2">{plural(here, 'person', 'people')} here</T>
           {missing.length > 0 && <><T>{plural(missing.length, 'person who usually comes wasn’t', 'people who usually come weren’t')} marked.</T>
             <T tone={color.soft}>{missing.map((person) => nameOf(person.name)).join(', ')}</T></>}
-          {mark.isPaused && <T tone={color.soft}>No signal. Keep the app open and it will finish saving by itself.</T>}
+          {offline && <T tone={color.soft}>No signal. Keep the app open and it will finish saving by itself.</T>}
           {lead && <Button kind="main" title="See who needs a follow up" onPress={() => router.push('/followup')} />}
           <Button title="Mark someone else" onPress={() => setFinished(false)} />
         </Panel>
@@ -113,7 +122,7 @@ function Roster({ gathering, picker }: { gathering: Output<'listGatherings'>[num
         <Row><Grow>{picker}</Grow></Row>
         <Row style={{ alignItems: 'baseline' }} gap={8}>
           <T weight={700} size={40} tone={color.blue} aria-live="polite">{here}</T><T as="small">here</T>
-          {mark.isPaused && <T as="small">No signal. Marks will save when it returns.</T>}
+          {offline && <T as="small">No signal. Marks will save when it returns.</T>}
         </Row>
       </Panel>
       <Row><SearchBox label="Find a name" value={text} onChangeText={setText} style={wide && { maxWidth: 380 }} /></Row>

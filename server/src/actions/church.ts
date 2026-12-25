@@ -4,8 +4,8 @@ import { action, one } from '../action.ts'
 export const role = z.enum(['pastor', 'admin', 'visitation', 'attendance', 'outreach'])
 export type Role = z.infer<typeof role>
 
-export const churches = action(z.void(), (sql) => sql<{ id: string; name: string; roles: Role[] }[]>`
-  select id, name, roles::text[] from my_churches()`)
+export const churches = action(z.void(), (sql) => sql<{ id: string; name: string; roles: Role[]; assistants: boolean }[]>`
+  select id, name, roles::text[], assistants from my_churches()`)
 
 export const createChurch = action(z.object({ name: z.string().trim().min(1), pastor: z.string().trim().min(1) }), async (sql, { name, pastor }) =>
   one(await sql<{ id: string }[]>`select create_church(${name}, ${pastor}) as id`))

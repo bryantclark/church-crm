@@ -31,7 +31,7 @@ export default function Access() {
               <Grow><T weight={600}>{name}</T><T as="small">{email}</T></Grow>
               <Row wrap gap={6}>
                 {roles.map((role) => (
-                  <Chip key={role} title={roleNames[role]} on={held.includes(role)} disabled={!pastor || (role === 'pastor' && held.includes(role) && pastors === 1)}
+                  <Chip key={role} title={roleNames[role]} on={held.includes(role)} disabled={!pastor || set.isPending || (role === 'pastor' && held.includes(role) && pastors === 1)}
                     onPress={() => set.mutate({ email, name, roles: toggle(held, role) })}
                     style={[{ paddingHorizontal: 12 }, !held.includes(role) && { backgroundColor: color.tint }]} />
                 ))}

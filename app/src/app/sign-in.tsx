@@ -20,13 +20,17 @@ export default function SignIn() {
     onSuccess: (next) => { if (next) window.location.href = next },
   })
   const [address, setAddress] = useState(server)
+  const use = (clean: string) => {
+    setAddress(clean)
+    setSession({ server: clean })
+  }
   if (token && !waiting) return <Redirect href="/" />
   if (!server || address !== server)
     return (
       <Centered title="Church Cards">
         <Panel pad>
           <Field title="Your church's web address" placeholder="https://cards.mychurch.org" inputMode="url" autoCapitalize="none" value={address} onChangeText={setAddress} />
-          <Button kind="main" title="Continue" disabled={!/^https?:\/\/.+/.test(address)} onPress={() => setSession({ server: address.trim().replace(/\/+$/, '') })} />
+          <Button kind="main" title="Continue" disabled={!/^https?:\/\/.+/.test(address.trim())} onPress={() => use(address.trim().replace(/\/+$/, ''))} />
         </Panel>
       </Centered>
     )

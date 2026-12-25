@@ -2,8 +2,9 @@ import { router } from 'expo-router'
 import { useState } from 'react'
 import { Linking, Platform, View } from 'react-native'
 import { useMutation } from '@tanstack/react-query'
+import { SignOutButton } from '../ui/Account'
 import { AddressField } from '../cards/AddressField'
-import { call, signOut, useAction, useChange } from '../lib/api'
+import { call, useAction, useChange } from '../lib/api'
 import { saveText } from '../lib/files'
 import { useMe } from '../lib/roles'
 import { useSession } from '../lib/session'
@@ -24,7 +25,7 @@ export default function Settings() {
       {has('pastor', 'admin', 'visitation') && <Calendar />}
       {lead && <Assistant />}
       {lead && <Data />}
-      <Button title="Sign out" onPress={() => void signOut()} />
+      <SignOutButton />
     </Screen>
   )
 }
@@ -46,7 +47,7 @@ function Church() {
           options={[3, 6, 12, 24].map((value) => ({ value, name: `${value} months without activity` }))} />
         {moving
           ? <AddressField onCancel={() => setMoving(false)} onPick={({ address, city, state, zip, lon, lat }) => {
-              save.mutate({ address: `${address}, ${city}, ${state} ${zip}`, ...(lon !== undefined && lat !== undefined && { lon, lat }) })
+              save.mutate({ address: `${address}, ${city}, ${state} ${zip}`, lon: lon ?? null, lat: lat ?? null })
               setMoving(false)
             }} />
           : <Row><T style={{ flex: 1 }}>{church.address ?? 'Add the address, so routes can start at the church.'}</T>
