@@ -15,7 +15,7 @@ Built: cards and fields, attendance, follow up, visits, calendars, maps, routes,
 - Every action, called through the API as every role.
 - A test that reads everything an assistant receives from a church full of known names, phones and addresses, and fails if any appear.
 - The website, used in a real browser, including an outing with the signal lost partway or the app opened again without one.
-- The hosting guide, followed from start to finish: set up, update, lose everything and restore it.
+- The hosting guide, followed from start to finish: set up, update, go back to a copy, and move to a new server. It runs on both Intel and ARM.
 
 ## Still needs a person
 
