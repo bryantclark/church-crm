@@ -38,6 +38,8 @@ export type MapProps = {
 }
 
 export const mapStyle = process.env.EXPO_PUBLIC_MAP_STYLE ?? 'https://tiles.openfreemap.org/styles/positron'
+/** For when the street map cannot be loaded. Houses still show, without their numbers. */
+export const plainStyle = { version: 8 as const, sources: {}, layers: [] }
 export const unitedStates = { center: { lon: -96, lat: 38.5 }, zoom: 3.2 }
 
 const at = ({ lon, lat }: Point): [number, number] => [lon, lat]

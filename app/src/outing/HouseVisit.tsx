@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { AnswerInput } from '../cards/answers'
 import { resultNames, time } from '../lib/format'
 import { splitAddress } from '../lib/place'
@@ -18,25 +17,38 @@ import { nearest } from './track'
 
 const meanings: Record<HouseState, string> = {
   barred: 'Do not visit',
-  visited: 'Visited by another volunteer',
+  visited: 'Already visited',
   skip: 'Skip, already connected',
   open: 'Not visited yet',
 }
+const notes: Partial<Record<HouseState, string>> = {
+  barred: 'They asked us not to come back.',
+  skip: 'Someone here is already part of the church. Walk on by.',
+}
 const quickResults = ['talked', 'no_answer', 'declined'] as const
+/** What they are in the middle of, when it is more than a tap. */
+export type Mode = 'move' | 'never' | 'survey'
 type Changes = Parameters<typeof change>[1]
 
-type HouseVisitProps = { house: House; outing: Outing; onMoved: (houseId: string) => void; canMark: boolean }
+type HouseVisitProps = {
+  house: House
+  outing: Outing
+  onMoved: (houseId: string) => void
+  mode?: Mode
+  onMode: (mode?: Mode) => void
+  canMark: boolean
+}
 
 /** What happened at one house, and what to do next. */
-export function HouseVisit({ house, outing, onMoved, canMark }: HouseVisitProps) {
-  const { visits } = useOuting()
-  const [mode, setMode] = useState<'choose' | 'move' | 'never' | 'survey'>('choose')
+export function HouseVisit({ house, outing, onMoved, mode, onMode, canMark }: HouseVisitProps) {
+  // A finished outing is only for looking back, so there is no outing to save to.
+  const { visits, outingId } = useOuting()
   const found = visitAt(visits, house.id)
-  const visit = found?.mine ? found : null
+  const visit = found?.mine && outingId ? found : null
   const state = stateOf(house, visits)
   const { number, street } = splitAddress(house.address)
   const set = (changes: Changes) => visit && change(visit.id, changes)
-  const done = () => setMode('choose')
+  const done = () => onMode()
 
   return (
     <Stack>
@@ -50,12 +62,11 @@ export function HouseVisit({ house, outing, onMoved, canMark }: HouseVisitProps)
           <T tone={color.soft}>{visit ? `Marked visited at ${time(visit.visitedAt)}` : meanings[state]}</T>
         </Grow>
       </Row>
-      {state === 'barred' && <T>They asked us not to come back.</T>}
+      {notes[state] && <T>{notes[state]}</T>}
       {state === 'barred' && visit && <Button title="Undo, that was a mistake" onPress={() => set({ result: null })} />}
-      {state === 'skip' && <T>Someone here is already part of the church. Walk on by.</T>}
       {state === 'open' && canMark && <Button kind="main" title="Mark visited" onPress={() => mark(house)} />}
 
-      {visit && state === 'visited' && mode === 'choose' && (
+      {visit && state === 'visited' && !mode && (
         <>
           <Row gap={8}>
             {quickResults.map((result) => (
@@ -69,10 +80,10 @@ export function HouseVisit({ house, outing, onMoved, canMark }: HouseVisitProps)
               />
             ))}
           </Row>
-          <SurveyButton outing={outing} visit={visit} onPress={() => setMode('survey')} />
+          <SurveyButton outing={outing} visit={visit} onPress={() => onMode('survey')} />
           <Row style={{ justifyContent: 'space-between', marginBottom: -8 }}>
-            <Link title="Wrong house?" onPress={() => setMode('move')} />
-            <Link title="Do not return" tone={color.danger} onPress={() => setMode('never')} />
+            <Link title="Wrong house?" onPress={() => onMode('move')} />
+            <Link title="Do not return" tone={color.danger} onPress={() => onMode('never')} />
           </Row>
         </>
       )}

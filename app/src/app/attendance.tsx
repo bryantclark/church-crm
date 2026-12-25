@@ -1,7 +1,7 @@
 import { useMutation } from '@tanstack/react-query'
 import { router } from 'expo-router'
 import { Check, CircleCheckBig, Plus } from 'lucide-react-native'
-import { useState } from 'react'
+import { memo, useCallback, useState } from 'react'
 import { View } from 'react-native'
 import { ApiError, call, queries, useAction, useChange, type Output } from '../lib/api'
 import { matches, nameOf, plural, shortDay, time } from '../lib/format'
@@ -26,14 +26,20 @@ import {
 } from '../ui'
 
 type Person = Output<'getRoster'>[number]
+type Gathering = Output<'listGatherings'>[number]
+
+const fromNow = ({ startsAt }: Gathering) => Math.abs(Date.parse(startsAt) - Date.now())
+const nearestToNow = (gatherings: Gathering[] = []) => gatherings.toSorted((a, b) => fromNow(a) - fromNow(b))[0]
 
 export default function Attendance() {
   const { lead } = useMe()
-  const { data: gatherings, isPending, error } = useAction('listGatherings')
+  const { data: gatherings, error } = useAction('listGatherings')
   const [chosen, setChosen] = useState<string>()
   const [adding, setAdding] = useState(false)
-  const gathering = gatherings?.find(({ id }) => id === chosen) ?? gatherings?.[0]
-  if (isPending || error) {
+  // Stays on one gathering, even when someone adds another.
+  const gathering = gatherings?.find(({ id }) => id === chosen) ?? nearestToNow(gatherings)
+  if (gathering && gathering.id !== chosen) setChosen(gathering.id)
+  if (!gatherings) {
     return (
       <Screen title="Attendance">
         <Problem error={error} />
@@ -99,7 +105,7 @@ function NewGathering({
 }) {
   const [name, setName] = useState(usual)
   const [startsAt, setStartsAt] = useState(() => new Date(new Date().setMinutes(0, 0, 0)))
-  const save = useChange('saveGathering', ({ id }) => onDone(id))
+  const save = useChange('saveGathering')
   return (
     <Panel pad>
       <Field title="Name" value={name} onChangeText={setName} />
@@ -114,7 +120,10 @@ function NewGathering({
           title="Take attendance"
           style={{ flex: 1 }}
           disabled={!name.trim() || save.isPending}
-          onPress={() => save.mutate({ name, startsAt: startsAt.toISOString() })}
+          onPress={() =>
+            // This runs once the list has the new one.
+            save.mutate({ name, startsAt: startsAt.toISOString() }, { onSuccess: ({ id }) => onDone(id) })
+          }
         />
         {onCancel && <Button title="Cancel" onPress={onCancel} />}
       </Row>
@@ -123,7 +132,7 @@ function NewGathering({
   )
 }
 
-function Roster({ gathering, picker }: { gathering: Output<'listGatherings'>[number]; picker: React.ReactNode }) {
+function Roster({ gathering, picker }: { gathering: Gathering; picker: React.ReactNode }) {
   const wide = useWide()
   const [text, setText] = useState('')
   const [adding, setAdding] = useState(false)
@@ -160,7 +169,8 @@ function Roster({ gathering, picker }: { gathering: Output<'listGatherings'>[num
   })
 
   const found = people.filter((person) => matches(text, nameOf(person.name)))
-  const onPress = (person: Person) => mark.mutate({ ...person, present: !person.present })
+  const { mutate } = mark
+  const onPress = useCallback((person: Person) => mutate({ ...person, present: !person.present }), [mutate])
 
   if (finished) return <Summary people={people} offline={offline} onBack={() => setFinished(false)} />
   return (
@@ -240,6 +250,9 @@ function Summary({ people, offline, onBack }: SummaryProps) {
   )
 }
 
+/** More than this many tiles makes a phone slow. */
+const most = 200
+
 type TilesProps = { title: string; people: Person[]; onPress: (person: Person) => void }
 
 const Tiles = ({ title, people, onPress }: TilesProps) =>
@@ -247,23 +260,26 @@ const Tiles = ({ title, people, onPress }: TilesProps) =>
     <Stack gap={10}>
       <T as="h3">{title}</T>
       <Row wrap gap={10}>
-        {people.map((person) => (
-          <Tile key={person.id} person={person} onPress={() => onPress(person)} />
+        {people.slice(0, most).map((person) => (
+          <Tile key={person.id} person={person} onPress={onPress} />
         ))}
         {/* Empty tiles keep the last row the same width as the others. */}
         {Array.from({ length: 6 }, (_, index) => (
           <View key={index} style={{ flexGrow: 1, flexBasis: 160, maxWidth: 260 }} />
         ))}
       </Row>
+      {people.length > most && <T as="small">Find a name to see the other {people.length - most}.</T>}
     </Stack>
   )
 
-const Tile = ({ person: { name, present }, onPress }: { person: Person; onPress: () => void }) => (
+type TileProps = { person: Person; onPress: (person: Person) => void }
+
+const PlainTile = ({ person, onPress }: TileProps) => (
   <Tap
     role="checkbox"
-    aria-checked={present}
-    aria-label={nameOf(name)}
-    onPress={onPress}
+    aria-checked={person.present}
+    aria-label={nameOf(person.name)}
+    onPress={() => onPress(person)}
     style={{
       flexGrow: 1,
       flexBasis: 160,
@@ -275,7 +291,7 @@ const Tile = ({ person: { name, present }, onPress }: { person: Person; onPress:
       paddingHorizontal: 14,
       paddingVertical: 8,
       borderRadius: 19,
-      backgroundColor: present ? color.deep : color.paper,
+      backgroundColor: person.present ? color.deep : color.paper,
       boxShadow: '0 1px 3px rgba(18, 64, 127, .08)',
     }}
   >
@@ -285,17 +301,19 @@ const Tile = ({ person: { name, present }, onPress }: { person: Person; onPress:
         height: 24,
         borderRadius: 12,
         borderWidth: 1.5,
-        borderColor: present ? '#7fb0f5' : '#a9bad0',
+        borderColor: person.present ? '#7fb0f5' : '#a9bad0',
         alignItems: 'center',
         justifyContent: 'center',
       }}
     >
-      {present && <Check size={15} color={color.white} />}
+      {person.present && <Check size={15} color={color.white} />}
     </View>
     <Grow>
-      <T weight={500} tone={present ? color.white : color.ink} style={{ lineHeight: 19 }}>
-        {nameOf(name)}
+      <T weight={500} tone={person.present ? color.white : color.ink} style={{ lineHeight: 19 }}>
+        {nameOf(person.name)}
       </T>
     </Grow>
   </Tap>
 )
+/** Remembered, so a tap redraws one tile and not all of them. */
+const Tile = memo(PlainTile)

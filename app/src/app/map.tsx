@@ -16,6 +16,7 @@ import {
   IconButton,
   PersonItem,
   Pill,
+  Problem,
   Row,
   T,
   status as looks,
@@ -28,7 +29,7 @@ export default function MapPage() {
   const wide = useWide()
   const dock = useDock()
   const { top } = useSafeAreaInsets()
-  const { data: pins = [] } = useAction('listPins')
+  const { data: pins = [], error, isPending } = useAction('listPins')
   const [off, setOff] = useState<Status[]>([])
   const [house, setHouse] = useState<string>()
   const shown = pins.filter(({ status }) => !off.includes(status))
@@ -103,6 +104,8 @@ export default function MapPage() {
               ))}
               <Button kind="main" title="Open the house card" onPress={() => router.push(`/house/${first.houseId}`)} />
             </>
+          ) : isPending || error ? (
+            <Problem error={error} />
           ) : (
             <>
               <T weight={600}>{pins.length ? 'Tap a pin to see who lives there' : 'No homes to show yet'}</T>

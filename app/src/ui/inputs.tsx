@@ -22,7 +22,10 @@ export const Label = ({
   </Stack>
 )
 
-/** A labelled text box. With `onSave` it keeps its own draft and saves when the user leaves it. */
+/**
+ * A labelled text box. With `onSave` it keeps its own draft and saves when the user leaves it.
+ * The draft stays until the saved value changes, so nothing typed is lost when saving fails.
+ */
 export function Field({
   title,
   value,
@@ -31,12 +34,13 @@ export function Field({
   style,
   ...props
 }: TextInputProps & { title: string; onSave?: (value: string) => void }) {
-  const [draft, setDraft] = useState<string>()
+  const [draft, setDraft] = useState<{ text: string; replaces?: string }>()
   const id = useId()
+  const isCurrent = draft && (draft.replaces === undefined || draft.replaces === value)
   const save = () => {
-    if (draft !== undefined && draft !== value) onSave?.(draft)
+    if (isCurrent && draft.text !== value) onSave?.(draft.text)
   }
-  // On a phone, tapping a button can close the box without leaving it first.
+  // On a phone, tapping a button can close the box without leaving it first. This also retries what failed to save.
   const saveOnClose = useEffectEvent(save)
   useEffect(() => () => saveOnClose(), [])
   return (
@@ -45,11 +49,11 @@ export function Field({
         id={id}
         aria-label={title}
         placeholderTextColor={color.faint}
-        value={draft ?? value}
-        onChangeText={onSave ? setDraft : onChangeText}
+        value={isCurrent ? draft.text : value}
+        onChangeText={onSave ? (text) => setDraft({ text }) : onChangeText}
         onBlur={() => {
           save()
-          setDraft(undefined)
+          if (isCurrent) setDraft({ text: draft.text, replaces: value })
         }}
         {...props}
         style={[styles.input, props.multiline && { minHeight: 84, textAlignVertical: 'top' }]}

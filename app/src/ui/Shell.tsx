@@ -26,10 +26,9 @@ const go = (path: string) => {
 export function Shell({ children }: { children: ReactNode }) {
   const wide = useWide()
   const { top, bottom } = useSafeAreaInsets()
-  const { church, allowed } = useMe()
+  const { allowed } = useMe()
   const { viewAs } = useSession()
   const here = owner(usePathname())
-  if (!church) return children
 
   if (wide) {
     return (

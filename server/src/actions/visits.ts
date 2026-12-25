@@ -19,14 +19,16 @@ export type Visit = {
   personId: string
   userId: string
   visitor: string
+  /** Whether the person asking is the one visiting. */
+  mine: boolean
   name: string | null
   startsAt: Date | null
 }
 
 export const listVisits = action(
   z.void(),
-  (sql) => sql<Visit[]>`
-  select a.id, a.person_id, a.user_id, u.name as visitor, p.name, a.starts_at
+  (sql, _, { user }) => sql<Visit[]>`
+  select a.id, a.user_id = ${user} as mine, a.person_id, a.user_id, u.name as visitor, p.name, a.starts_at
   from assignment a join person p on p.id = a.person_id left join staff u using (user_id)
   where a.completed_at is null order by a.starts_at nulls last, p.name`,
 )

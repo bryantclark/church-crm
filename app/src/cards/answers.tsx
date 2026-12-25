@@ -7,13 +7,17 @@ import { Chip, DateField, Field, Label, Link, Notice, Row, Stack, T, Toggle, col
 
 const links: Partial<Record<Answer['type'], string>> = { phone: 'tel:', email: 'mailto:' }
 
-/** Noon keeps the day the same in every time zone. */
-const noonOn = (value: AnswerValue) => new Date(`${String(value)}T12:00`)
+/** Noon keeps the day the same in every time zone. Null when it is not a date, as after a text field became a date. */
+function noonOn(value: AnswerValue) {
+  const date = new Date(`${String(value)}T12:00`)
+  return Number.isNaN(date.getTime()) ? null : date
+}
 
 /** An answer in words. */
 function textOf({ type, value }: Pick<Answer, 'type' | 'value'>) {
   if (type === 'checkbox') return value ? 'Yes' : 'No'
-  if (type === 'date') return day(noonOn(value))
+  const date = type === 'date' && noonOn(value)
+  if (date) return day(date)
   return Array.isArray(value) ? value.join(', ') : String(value ?? '')
 }
 
@@ -87,10 +91,11 @@ function TapAnswer({ question: { name, type, options }, value: saved, onChange }
 
 type DateAnswerProps = { name: string; value: AnswerValue; onChange: (value: string | null) => void }
 
-const DateAnswer = ({ name, value, onChange }: DateAnswerProps) =>
-  value ? (
+function DateAnswer({ name, value, onChange }: DateAnswerProps) {
+  const date = noonOn(value)
+  return date ? (
     <Row style={{ alignItems: 'flex-end' }}>
-      <DateField title={name} mode="date" value={noonOn(value)} onChange={(date) => onChange(isoDay(date))} />
+      <DateField title={name} mode="date" value={date} onChange={(next) => onChange(isoDay(next))} />
       <Chip title="Clear" onPress={() => onChange(null)} />
     </Row>
   ) : (
@@ -98,6 +103,7 @@ const DateAnswer = ({ name, value, onChange }: DateAnswerProps) =>
       <Chip title="Pick a date" onPress={() => onChange(isoDay(new Date()))} />
     </Label>
   )
+}
 
 function NumberAnswer({ question: { name }, value, onChange }: InputProps) {
   const [invalid, setInvalid] = useState(false)

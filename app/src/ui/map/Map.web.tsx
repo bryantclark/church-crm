@@ -10,7 +10,7 @@ import {
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { View } from 'react-native'
 import { keysOf } from '../../lib/format'
-import { bounds, layers, mapStyle, paddingOf, sources, unitedStates, viewOf, type MapProps } from './layers'
+import { bounds, layers, mapStyle, paddingOf, plainStyle, sources, unitedStates, viewOf, type MapProps } from './layers'
 
 setWorkerUrl('/map-worker.mjs')
 
@@ -52,6 +52,13 @@ export function Map(props: MapProps) {
     if (!container) return undefined
     const created = create(container)
     created.on('load', () => setMap(created))
+    let hasStyle = false
+    created.on('style.load', () => {
+      hasStyle = true
+    })
+    created.on('error', () => {
+      if (!hasStyle) created.setStyle(plainStyle)
+    })
     created.on('click', (event) => tap(event))
     const resizes = new ResizeObserver(() => created.resize())
     resizes.observe(container)

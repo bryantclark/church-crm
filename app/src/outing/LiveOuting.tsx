@@ -8,7 +8,7 @@ import { useMe } from '../lib/roles'
 import { useNow } from '../lib/useNow'
 import { Backdrop, Glass, Grow, Item, Link, List, Notice, Pill, Row, Stack, T, color, useDock, useWide } from '../ui'
 import { Map } from '../ui/map/Map'
-import { HouseVisit } from './HouseVisit'
+import { HouseVisit, type Mode } from './HouseVisit'
 import { discard, finish, stateOf, useOuting, useUnsent, type HouseState, type Outing } from './store'
 import { nearest } from './track'
 import { useWalk } from './useWalk'
@@ -20,6 +20,9 @@ const looks: Record<HouseState, { fill: string; fg: string; line: string }> = {
   open: { fill: '#ffffff', fg: color.ink, line: '#8fb0d8' },
 }
 
+/** The house in the panel, when it is not simply the last one marked. */
+type Focus = { houseId?: string; mode?: Mode }
+
 /** The map volunteers walk with, and a panel for the house they are at. */
 export function LiveOuting({ outing, error }: { outing: Outing; error?: string }) {
   const wide = useWide()
@@ -27,15 +30,17 @@ export function LiveOuting({ outing, error }: { outing: Outing; error?: string }
   const now = useNow()
   const { top } = useSafeAreaInsets()
   const { visits } = useOuting()
-  const [picked, setPicked] = useState<string>()
-  const walk = useWalk(() => setPicked(undefined))
+  const [focus, setFocus] = useState<Focus>({})
+  const pick = (houseId?: string) => setFocus({ houseId })
+  // Walking up to the next house shows it, unless they are still answering at this one.
+  const walk = useWalk(() => setFocus((before) => (before.mode ? before : {})))
 
   const { id, houses } = outing
   const running = Date.parse(outing.startsAt) <= now && Date.parse(outing.endsAt) > now
   const mine = visits.filter((visit) => visit.mine && !visit.removed)
   const find = (houseId?: string) => houses.find((house) => house.id === houseId)
   const latest = find(mine[0]?.houseId)
-  const chosen = find(picked)
+  const chosen = find(focus.houseId)
   const house = chosen ?? latest ?? (walk.me && nearest(houses, walk.me)[0]?.house)
 
   const panel = (
@@ -43,7 +48,15 @@ export function LiveOuting({ outing, error }: { outing: Outing; error?: string }
       <Warnings error={walk.error ?? error} />
       <Glass style={{ borderRadius: 30, padding: 20 }}>
         {house ? (
-          <HouseVisit key={house.id} house={house} outing={outing} onMoved={setPicked} canMark={running} />
+          <HouseVisit
+            key={house.id}
+            house={house}
+            outing={outing}
+            onMoved={pick}
+            mode={focus.mode}
+            onMode={(mode) => setFocus({ houseId: house.id, mode })}
+            canMark={running}
+          />
         ) : (
           <T>
             {running
@@ -51,9 +64,7 @@ export function LiveOuting({ outing, error }: { outing: Outing; error?: string }
               : `Runs ${dayTime(outing.startsAt)} to ${time(outing.endsAt)}.`}
           </T>
         )}
-        {chosen && latest && chosen !== latest && (
-          <Link title="Back to the last house" onPress={() => setPicked(undefined)} />
-        )}
+        {chosen && latest && chosen !== latest && <Link title="Back to the last house" onPress={() => pick()} />}
       </Glass>
     </Stack>
   )
@@ -63,7 +74,7 @@ export function LiveOuting({ outing, error }: { outing: Outing; error?: string }
       <Map
         label="Outing map. Visited houses are blue."
         style={StyleSheet.absoluteFill}
-        onDot={setPicked}
+        onDot={pick}
         me={walk.me}
         center={walk.following && walk.me ? walk.me : chosen}
         zoom={18}
@@ -95,7 +106,7 @@ export function LiveOuting({ outing, error }: { outing: Outing; error?: string }
               <List
                 items={mine}
                 render={(visit, first) => (
-                  <Item key={visit.id} first={first} onPress={() => setPicked(visit.houseId)}>
+                  <Item key={visit.id} first={first} onPress={() => pick(visit.houseId)}>
                     <Grow>
                       <T weight={600}>{find(visit.houseId)?.address}</T>
                       <T as="small">{time(visit.visitedAt)}</T>

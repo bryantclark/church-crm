@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
 import { Linking } from 'react-native'
 import { PeoplePicker } from '../cards/People'
-import { useAction, useChange } from '../lib/api'
+import { useAction, useChange, type Output } from '../lib/api'
 import { nameOf, plural } from '../lib/format'
 import { pointOf, type Point } from '../lib/place'
 import { Grow, Item, Link, List, Notice, Panel, Problem, Screen, Stack, T, color } from '../ui'
@@ -12,12 +12,12 @@ const directions = ({ lon, lat }: Point) => `https://www.google.com/maps/dir/?ap
 
 export default function RoutePage() {
   const { people } = useLocalSearchParams<{ people?: string }>()
-  const { data: visits } = useAction('listVisits')
-  const { data: church } = useAction('getChurch')
+  const { data: visits, error } = useAction('listVisits')
+  const { data: church, error: churchError } = useAction('getChurch')
   if (!visits || !church) {
     return (
       <Screen title="Visit route" back>
-        {null}
+        <Problem error={error ?? churchError} />
       </Screen>
     )
   }
@@ -31,15 +31,7 @@ export default function RoutePage() {
   )
 }
 
-function Plan({
-  first,
-  start,
-  visits,
-}: {
-  first: string[]
-  start?: Point
-  visits: { id: string; personId: string }[]
-}) {
+function Plan({ first, start, visits }: { first: string[]; start?: Point; visits: Output<'listVisits'> }) {
   const [chosen, setChosen] = useState(first)
   const { data: route, error } = useAction('planRoute', chosen.length ? { personIds: chosen, start } : null)
   const complete = useChange('completeVisit')
@@ -80,7 +72,8 @@ function Plan({
         items={stops}
         empty="Add someone below to plan a route."
         render={(stop, isFirst) => {
-          const visit = visits.find(({ personId }) => personId === stop.id)
+          const asked = visits.filter(({ personId }) => personId === stop.id)
+          const visit = asked.find(({ mine }) => mine) ?? asked[0]
           return (
             <Item key={stop.id} first={isFirst} style={{ flexWrap: 'wrap' }}>
               <T weight={700} tone={color.blue}>

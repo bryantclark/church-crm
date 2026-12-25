@@ -50,7 +50,6 @@ function People() {
   const found = people.filter(
     (person) => (!status || person.status === status) && matches(text, person.name, person.address),
   )
-  const current = open?.id ?? (wide ? found[0]?.id : undefined)
   const margin = wide ? 24 : 16
   const newCard = lead && (
     <Button
@@ -106,23 +105,29 @@ function People() {
               <PersonRow
                 person={item}
                 first={index === 0}
-                selected={wide && item.id === current}
+                selected={wide && item.id === open?.id}
                 onPress={() => show(item.id, false)}
               />
             </View>
           )}
         />
-        {wide && current && (
+        {wide && (
           <ScrollView
             style={{ flex: 1 }}
             contentContainerStyle={{ paddingTop: 28, paddingRight: 24, paddingBottom: 32 }}
           >
-            <PersonCard
-              key={`${current} ${open?.editing}`}
-              id={current}
-              startEditing={open?.editing}
-              onDeleted={() => setOpen(undefined)}
-            />
+            {open ? (
+              <PersonCard
+                key={`${open.id} ${open.editing}`}
+                id={open.id}
+                startEditing={open.editing}
+                onDeleted={() => setOpen(undefined)}
+              />
+            ) : (
+              <Panel pad>
+                <T tone={color.soft}>Choose someone to see their card.</T>
+              </Panel>
+            )}
           </ScrollView>
         )}
       </Row>

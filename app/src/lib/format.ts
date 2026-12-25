@@ -36,13 +36,14 @@ export function toNumber(text: string) {
   return Number.isFinite(number) ? number : null
 }
 
+export const two = (n: number) => String(n).padStart(2, '0')
 type When = string | Date
 const formatter = (options: Intl.DateTimeFormatOptions) => {
   const format = new Intl.DateTimeFormat('en-US', options)
   return (at: When) => format.format(new Date(at))
 }
 /** The local day as 2027-05-20, which is how dates are saved. */
-export const isoDay = (date: Date) => date.toLocaleDateString('en-CA')
+export const isoDay = (date: Date) => `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`
 export const day = formatter({ month: 'long', day: 'numeric', year: 'numeric' })
 export const shortDay = formatter({ weekday: 'short', month: 'short', day: 'numeric' })
 export const time = formatter({ hour: 'numeric', minute: '2-digit' })
