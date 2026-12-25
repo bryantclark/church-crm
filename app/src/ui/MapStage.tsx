@@ -12,7 +12,7 @@ export function MapStage({ title, back, map, children, above }: { title: string;
   if (!useWide())
     return (
       <Screen title={title} back={back}>
-        <View style={styles.panel}><Map {...map} style={{ height: 300 }} /></View>
+        <View style={styles.panel}><Map {...map} inPage style={{ height: 300 }} /></View>
         {above}
         {children}
       </Screen>

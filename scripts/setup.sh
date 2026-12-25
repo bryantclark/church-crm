@@ -1,0 +1,23 @@
+#!/bin/sh
+# Asks a few questions, makes random passwords, and writes .env for Docker Compose.
+set -e
+cd "$(dirname "$0")/.."
+[ ! -e .env ] || { echo '.env already exists. Its passwords match your database, so it was left alone.'; exit 1; }
+ask() { printf '%s: ' "$1" >&2; read -r answer; echo "$answer"; }
+random() { openssl rand -hex 24; }
+
+umask 077
+cat > .env <<END
+DOMAIN=$(ask 'Web address, such as cards.mychurch.org')
+SMTP_URL=$(ask 'Mail server, such as smtps://user:password@smtp.example.com')
+MAIL_FROM="Church Cards <$(ask 'Send email from, such as cards@mychurch.org')>"
+SECRET=$(random)
+POSTGRES_PASSWORD=$(random)
+APP_PASSWORD=$(random)
+AI_PASSWORD=$(random)
+AUTH_PASSWORD=$(random)
+# Optional, for adding visits straight to Google Calendar. See docs/hosting.md.
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+END
+echo 'Saved to .env. Now run: docker compose up -d'

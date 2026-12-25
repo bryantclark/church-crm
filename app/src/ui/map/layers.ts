@@ -21,6 +21,8 @@ export type MapProps = {
   padding?: { top?: number; right?: number; bottom?: number; left?: number }
   /** Space at the edges where the map's credits would be covered. */
   inset?: { right?: number; bottom?: number }
+  /** For a map inside a scrolling page, so scrolling past it does not move it. */
+  inPage?: boolean
   onDot?: (id: string) => void
   onTap?: (point: Point) => void
   style?: StyleProp<ViewStyle>
@@ -66,8 +68,8 @@ export const layers = [
 ] satisfies Layer[]
 
 /** West, south, east and north of everything drawn, or null for an empty map. */
-export function bounds({ dots = [], path = [], outline = [] }: MapProps): [number, number, number, number] | null {
-  const points = [...dots, ...path, ...outline]
+export function bounds({ dots = [], path = [] }: MapProps): [number, number, number, number] | null {
+  const points = [...dots, ...path]
   if (!points.length) return null
   const lons = points.map(({ lon }) => lon), lats = points.map(({ lat }) => lat)
   return [Math.min(...lons) - 0.0005, Math.min(...lats) - 0.0005, Math.max(...lons) + 0.0005, Math.max(...lats) + 0.0005]

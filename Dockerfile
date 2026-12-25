@@ -1,0 +1,23 @@
+FROM node:22-slim AS web
+WORKDIR /src
+COPY package*.json ./
+COPY app/package.json app/
+COPY server/package.json server/
+COPY e2e/package.json e2e/
+RUN npm ci
+COPY app app
+ENV EXPO_NO_TELEMETRY=1
+RUN npm run build -w app
+
+FROM node:22-slim
+WORKDIR /src
+ENV NODE_ENV=production
+COPY package*.json ./
+COPY app/package.json app/
+COPY server/package.json server/
+COPY e2e/package.json e2e/
+RUN npm ci --omit=dev -w server && npm cache clean --force
+COPY server server
+COPY --from=web /src/app/dist app/dist
+USER node
+CMD ["node", "server/src/index.ts"]

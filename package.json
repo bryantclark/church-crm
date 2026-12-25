@@ -3,5 +3,11 @@
   "private": true,
   "license": "MIT",
   "type": "module",
-  "workspaces": ["server", "app", "e2e"]
+  "engines": { "node": ">=22.18" },
+  "workspaces": ["server", "app", "e2e"],
+  "scripts": {
+    "check": "npm run check --workspaces",
+    "test": "db/test.sh && npm test --workspaces",
+    "demo": "npm run demo -w e2e"
+  }
 }

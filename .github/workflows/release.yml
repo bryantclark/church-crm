@@ -1,0 +1,18 @@
+# Builds the image that compose.yaml downloads. Runs only when you start it, or push a version tag such as v1.0.0.
+name: Release
+on:
+  workflow_dispatch:
+  push: { tags: ['v*'] }
+
+permissions: { contents: read, packages: write }
+
+jobs:
+  image:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - run: echo '${{ secrets.GITHUB_TOKEN }}' | docker login ghcr.io -u '${{ github.actor }}' --password-stdin
+      - run: |
+          docker build -t ghcr.io/${{ github.repository }}:latest -t ghcr.io/${{ github.repository }}:${{ github.ref_name }} .
+          docker push --all-tags ghcr.io/${{ github.repository }}

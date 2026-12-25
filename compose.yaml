@@ -1,0 +1,82 @@
+name: church-cards
+
+services:
+  app:
+    image: ghcr.io/bryantclark/church-crm
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      URL: https://${DOMAIN}
+      SECRET: ${SECRET}
+      DATABASE_APP: postgres://app:${APP_PASSWORD}@db/church_cards
+      DATABASE_AI: postgres://ai:${AI_PASSWORD}@db/church_cards
+      DATABASE_AUTH: postgres://auth:${AUTH_PASSWORD}@db/church_cards
+      SMTP_URL: ${SMTP_URL}
+      MAIL_FROM: ${MAIL_FROM}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+
+  db:
+    image: postgis/postgis:16-3.5
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      APP_PASSWORD: ${APP_PASSWORD}
+      AI_PASSWORD: ${AI_PASSWORD}
+      AUTH_PASSWORD: ${AUTH_PASSWORD}
+    volumes:
+      - data:/var/lib/postgresql/data
+      - ./db:/db:ro
+    configs:
+      - { source: create, target: /docker-entrypoint-initdb.d/create.sh }
+    healthcheck:
+      test: psql -h localhost -U app -d church_cards -c 'select 1'
+      interval: 5s
+      retries: 30
+
+  # Gets and renews the HTTPS certificate by itself.
+  web:
+    image: caddy:2
+    restart: unless-stopped
+    command: caddy reverse-proxy --from ${DOMAIN} --to app:3000
+    ports: ["80:80", "443:443"]
+    volumes: [certificates:/data]
+
+  # Saves a copy every night and keeps two weeks of them.
+  backup:
+    image: postgis/postgis:16-3.5
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+    volumes: [./backups:/backups]
+    entrypoint: ["bash", "-c"]
+    command:
+      - |
+        umask 077
+        while true; do
+          file=/backups/$$(date +%F).dump
+          pg_dump -h db -U postgres -Fc church_cards -f $$file.part && mv $$file.part $$file
+          find /backups -name '*.dump' -mtime +14 -delete
+          sleep 86400
+        done
+
+  # Run by hand to load an area's addresses. See docs/hosting.md.
+  addresses:
+    image: python:3.13-slim
+    profiles: [tools]
+    environment:
+      DATABASE: postgres://postgres:${POSTGRES_PASSWORD}@db/church_cards
+    volumes: [./scripts:/scripts:ro]
+    entrypoint: ["sh", "-c", "pip install -q --root-user-action=ignore pyarrow 'psycopg[binary]' && python /scripts/addresses.py $$DATABASE \"$$@\"", "addresses"]
+
+configs:
+  create:
+    content: sh /db/create.sh
+
+volumes:
+  data:
+  certificates:

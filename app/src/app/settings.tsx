@@ -54,7 +54,7 @@ function Church() {
         <T as="small">{pin ? 'Tap the map to move the pin.' : 'Zoom in and tap the map to place the church.'}</T>
         <Problem error={save.error} />
       </View>
-      <Map label="Where the church is" style={{ height: 240 }} dots={pin ? [{ ...pin, id: 'church', fill: '#1f62c9', size: 14 }] : []}
+      <Map inPage label="Where the church is" style={{ height: 240 }} dots={pin ? [{ ...pin, id: 'church', fill: '#1f62c9', size: 14 }] : []}
         onTap={({ lon, lat }) => save.mutate({ lon, lat })} />
     </Panel>
   )

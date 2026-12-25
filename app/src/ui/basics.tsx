@@ -251,7 +251,7 @@ export const styles = StyleSheet.create({
   },
   input: {
     fontFamily: fonts[400], fontSize: 16, color: color.ink, minHeight: 50, paddingHorizontal: 16, paddingVertical: 12, borderRadius: 16,
-    borderWidth: 1, borderColor: 'rgba(18, 64, 127, .16)', backgroundColor: 'rgba(255, 255, 255, .82)', width: '100%',
+    borderWidth: 1, borderColor: 'rgba(18, 64, 127, .16)', backgroundColor: 'rgba(255, 255, 255, .82)', outlineColor: color.blue, width: '100%',
   },
   bar: { height: 8, borderRadius: 4, backgroundColor: 'rgba(18, 64, 127, .09)', overflow: 'hidden' },
 })

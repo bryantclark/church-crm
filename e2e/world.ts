@@ -43,10 +43,15 @@ export async function makeWorld(port: number, show = false) {
     codes.delete(email)
     return found
   }
-  async function signIn(email: string, church?: string) {
+  const tokens = new Map<string, Promise<string>>()
+  async function newToken(email: string) {
     await post('/api/auth/email-otp/send-verification-otp', { email, type: 'sign-in' })
     const response = await post('/api/auth/sign-in/email-otp', { email, otp: await code(email) })
-    const token = response.headers.get('set-auth-token')!
+    return response.headers.get('set-auth-token')!
+  }
+  async function signIn(email: string, church?: string) {
+    if (!tokens.has(email)) tokens.set(email, newToken(email))
+    const token = await tokens.get(email)!
     const call = async (action: string, input?: unknown): Promise<any> => {
       const result = await post(`/api/${action}`, input, { authorization: `Bearer ${token}`, ...(church && { 'x-church': church }) })
       if (!result.ok) throw new Error(`${action}: ${await result.text()}`)

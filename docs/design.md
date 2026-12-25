@@ -1,6 +1,6 @@
 # Database and permissions design
 
-Draft for review. The schema is [`db/schema.sql`](../db/schema.sql) and the permission tests are [`db/test.sql`](../db/test.sql).
+The schema is [`db/schema.sql`](../db/schema.sql) and the permission tests are [`db/test.sql`](../db/test.sql).
 
 ## How it fits together
 
@@ -41,7 +41,7 @@ Postgres row-level security applies the rules, so a bug in a screen or an API ro
 
 The database cannot handle these, so the app must:
 
-- **Verify the login** before setting the user and church for a request. Everything else depends on this.
+- **Verify the login** before setting the user and church for a request. Everything else depends on this. People sign in with an emailed code. Each request then carries a token in a header, and the API ignores cookies, so another website cannot act for someone.
 - **Log card views and exports** to `access_log`. The database logs assistant use itself, but not ordinary reads.
 - **Erase outing data from the phone** when the outing ends. The server cannot reach a phone that is offline.
 - **Track GPS only during an outing,** and send the houses visited, never the trail. There is no table for a trail.
@@ -58,7 +58,7 @@ The database cannot handle these, so the app must:
 | Meeting place closest to everyone | PostGIS `st_geometricmedian` over `mapped_person` (straight-line distance) |
 | Volunteer's map | `outing_map()` |
 | What an assistant can use | `ai_people()`, `ai_attendance()`, `ai_travel()`, `ai_book()`, `ai_suggest()` |
-| Expiry and deletion | `purge()`, run nightly |
+| Expiry and deletion | `purge()`, run daily by the server |
 
 ## API and MCP
 
@@ -81,7 +81,7 @@ An assistant sees a ticket such as `P3f9a0c21b7de` in place of a person. It can 
 3. The database looks up the person and saves the suggestion. The assistant only gets a link.
 4. The pastor opens the link, sees the real name and address, and approves or dismisses it.
 
-The MCP server uses its own database login, `ai`. That login cannot read any table and can call only five functions, so a bug in the MCP server cannot leak a name.
+The MCP server uses its own database login, `ai`. That login cannot read any table and can call only the handful of functions made for it, so a bug in the MCP server cannot leak a name.
 
 | MCP tool | The assistant sees | The user sees |
 |---|---|---|
@@ -89,6 +89,7 @@ The MCP server uses its own database login, `ai`. That login cannot read any tab
 | `attendance_totals` | People per week, blank under 5 | |
 | `travel_times` | Rough minutes between tickets | |
 | `book_visits` | That it worked | The visit in their app and calendar |
+| `show_people` | A link | The real cards |
 | `suggest` a visit, route or meeting place | A link | Real cards, a real map, and an approve button |
 
 Never available to an assistant, even as a ticket: notes, custom fields, addresses, contacts from outreach, roles, exports and deletion.
@@ -100,6 +101,7 @@ Rules worth knowing:
 - **Tickets differ per user and change daily,** so they cannot be used to follow someone over time.
 - **An assistant can only change the user's own visits.** Anything else is a suggestion until the user taps approve in the app.
 - **Every use is logged,** and the pastor can see it.
+- **The pastor can see the app as any other role,** and sees exactly what that role would. The database applies it, not the screens.
 - **Regular alerts do not need an assistant.** "Away 3 weeks" is built into the app. An assistant adds the less obvious patterns.
 
 ### Scheduling visits
@@ -119,9 +121,9 @@ Steps of 5 minutes cover about 2 miles, which is enough to group visits but not 
 
 ### Showing names in the chat
 
-`suggest` returns a link, which works in any assistant. In Claude it can also open a panel beside the chat, using the MCP Apps extension. The panel must load names straight from our server with the user's own sign-in. Anything returned by the tool itself passes through the assistant's company.
+`show_people`, `suggest` and `book_visits` return a link, which works in any assistant. In Claude they also open a panel beside the chat, using the MCP Apps extension. The panel holds a frame of our own website, where the user signs in once with an emailed code. Names go straight from our server to that frame, so they never pass through the assistant's company. An assistant that does not allow the frame gets a button that opens the website instead.
 
-Build the panel's sign-in first, as a small trial. It is the one part of this not yet proven, and the link covers us if it does not work.
+This has been tested with an MCP client, but not yet inside Claude itself.
 
 ### What this cannot protect
 
@@ -130,10 +132,10 @@ Build the panel's sign-in first, as a small trial. It is the one part of this no
 - **A calendar the assistant can read.** Booked visits show names there.
 - **Email the assistant can read.** Our emails must never contain a name.
 
-## Not in this draft
+## Left out for now
 
 - Assistant access for visitation workers and volunteers, and outing or survey totals over MCP
-
+- Choosing which church an assistant works with, for someone who leads more than one
 - Logins for ordinary members or children
 - Names collected door-to-door
 - Invitations, notifications and texting
@@ -141,14 +143,8 @@ Build the panel's sign-in first, as a small trial. It is the one part of this no
 
 ## Biggest open risk
 
-Automatic marking needs a map point for every house before the outing starts. Free US address data exists (National Address Database, OpenAddresses, Overture Maps), but coverage varies by county. Check the pastor's town before building this feature.
+Automatic marking needs a map point for every house before the outing starts. The addresses come from Overture Maps. Free US address data exists (National Address Database, OpenAddresses, Overture Maps), but coverage varies by county. Check a church's town before promising this feature there. Tapping houses by hand works either way.
 
 ## Running the tests
 
-Needs Postgres 16 with PostGIS.
-
-```sh
-createdb church_cards
-psql -v ON_ERROR_STOP=1 -d church_cards -f db/schema.sql
-psql -v ON_ERROR_STOP=1 -d church_cards -f db/test.sql
-```
+See the [README](../README.md#working-on-it).

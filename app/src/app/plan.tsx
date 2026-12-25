@@ -65,8 +65,8 @@ function Plan({ existing, forms, church, fields, volunteers }: {
 
   const map = (
     <Panel style={{ flexGrow: 999, flexBasis: wide ? 480 : undefined }}>
-      <Map label="Tap around the homes to visit" style={{ height: wide ? 560 : 340 }} outline={outline}
-        center={houses.length || outline.length ? undefined : middle} zoom={16}
+      <Map inPage label="Tap around the homes to visit" style={{ height: wide ? 560 : 340 }} outline={outline}
+        center={houses.length ? undefined : middle} zoom={16}
         dots={houses.map(({ id, address, lon, lat, doNotVisit }) => ({
           id, lon, lat, text: splitAddress(address).number, size: 11, line: chosen.has(id) ? color.blue : '#c6d5e6',
           fill: doNotVisit ? '#5b6c82' : chosen.has(id) ? color.blue : '#f3f7fb', fg: chosen.has(id) || doNotVisit ? '#ffffff' : color.soft,

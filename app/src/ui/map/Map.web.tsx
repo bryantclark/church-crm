@@ -16,6 +16,7 @@ export function Map(props: MapProps) {
     const { center, zoom } = { ...unitedStates, ...latest.current }
     const created = new MapLibre({
       container: element.current!, style: mapStyle, center, zoom, attributionControl: { compact: true }, dragRotate: false,
+      cooperativeGestures: latest.current.inPage,
     })
     if (matchMedia('(pointer: fine)').matches) created.addControl(new NavigationControl({ showCompass: false }), 'bottom-left')
     created.on('load', () => {
