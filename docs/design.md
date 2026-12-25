@@ -115,7 +115,7 @@ The assistant can book only the user's own visits, and booking again moves one. 
 
 Steps of 5 minutes cover about 2 miles, which is enough to group visits but not enough to find a house. Within a town the order hardly matters, and the app's route screen can work out the exact one. Hidden addresses never appear in travel times.
 
-**Calendars:** Google gets a direct connection, so visits show up right away. Apple and Outlook start with a private feed they check on their own schedule. Events say "Visit" with a link, because an assistant that reads the calendar would otherwise see the names. Each user can choose to show names instead.
+**Calendars:** Google gets a direct connection, so visits show up right away. Apple and Outlook start with a private feed they check on their own schedule. Events show the real name and address. If a user lets an assistant read their calendar, that is their choice, and the setup screen says so in one line.
 
 ### Showing names in the chat
 
@@ -127,6 +127,7 @@ Build the panel's sign-in first, as a small trial. It is the one part of this no
 
 - **Names the user types into the chat.** The app's own search is the private way to look someone up.
 - **An assistant with its own browser,** if the user signs in to the app there.
+- **A calendar the assistant can read.** Booked visits show names there.
 - **Email the assistant can read.** Our emails must never contain a name.
 
 ## Not in this draft
