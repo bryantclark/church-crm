@@ -297,6 +297,9 @@ select eq('inactive contacts expire', count(*), 0::bigint) from person where id 
 delete from church where id = id(1);
 set constraints all immediate;
 select eq('deleting a church removes its cards', count(*), 0::bigint) from person;
+select eq('functions with extra rights cannot be pointed at other tables', string_agg(proname, ','), null) from pg_proc
+  where pronamespace = 'public'::regnamespace and prosecdef and proname not like 'st\_%'
+    and coalesce(array_to_string(proconfig, ','), '') not like '%search_path=%';
 select eq('every table has row-level security', string_agg(relname, ','), null) from pg_class
   where relnamespace = 'public'::regnamespace and relkind = 'r' and not relrowsecurity and relname not in ('spatial_ref_sys', 'address_point');
 

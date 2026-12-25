@@ -114,14 +114,16 @@ export function mark(house: House) {
   void send()
 }
 
-export function change(visit: Visit, changes: Partial<Pick<Visit, 'answers' | 'houseId' | 'removed' | 'result'>>) {
+export function change(id: string, changes: Partial<Pick<Visit, 'answers' | 'houseId' | 'removed' | 'result'>>) {
   const { outing, visits } = outingState()
+  const visit = visits.find((one) => one.id === id)
+  if (!visit) return
   const after = { ...visit, ...changes, sent: false }
   const isAllowedAgain =
     visit.result === 'do_not_return' &&
     (after.result !== visit.result || after.houseId !== visit.houseId || after.removed)
   update({
-    visits: visits.map((one) => (one.id === visit.id ? after : one)),
+    visits: visits.map((one) => (one === visit ? after : one)),
     ...(isAllowedAgain && outing && { outing: allow(outing, visit.houseId) }),
   })
   void send()
@@ -141,7 +143,7 @@ export function discard() {
 let sending: Promise<void> | null = null
 
 /** Sends whatever is waiting. Safe to call at any time, and safe to repeat after a lost connection. */
-export const send = () =>
+const send = () =>
   (sending ??= sendAll().finally(() => {
     sending = null
   }))
@@ -154,7 +156,9 @@ async function sendAll() {
   let problem: string | null = null
   let size = 200
   for (;;) {
-    const batch = nextBatch(refused, size)
+    const batch = unsent(outingState().visits)
+      .filter((visit) => !refused.has(visit))
+      .slice(0, size)
     if (!batch.length) break
     try {
       await sendBatch(outingId, batch)
@@ -182,14 +186,7 @@ async function sendAll() {
   update(outing || unsent(visits).length ? { offline: false, problem } : empty)
 }
 
-/** Oldest first, with removals before the rest, so a house can be marked again. */
-function nextBatch(refused: Set<Visit>, size: number) {
-  const waiting = unsent(outingState().visits)
-    .filter((visit) => !refused.has(visit))
-    .toReversed()
-  return [...waiting.filter(({ removed }) => removed), ...waiting.filter(({ removed }) => !removed)].slice(0, size)
-}
-
+/** Removals go first, so a house can be marked again. */
 async function sendBatch(outingId: string, batch: Visit[]) {
   for (const { id, removed } of batch) if (removed) await call('removeVisit', { id })
   const visits = batch

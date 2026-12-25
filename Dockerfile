@@ -1,6 +1,6 @@
 FROM node:22-slim AS web
 WORKDIR /src
-COPY package*.json ./
+COPY package*.json tsconfig.base.json ./
 COPY app/package.json app/
 COPY server/package.json server/
 COPY e2e/package.json e2e/
