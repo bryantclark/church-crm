@@ -9,9 +9,9 @@ import { StatusBar } from 'expo-status-bar'
 import { queries } from '../lib/api'
 import { useMe } from '../lib/roles'
 import { useSession } from '../lib/session'
-import { Shell } from '../ui/Shell'
-import { ChooseChurch } from '../ui/ChooseChurch'
 import { Backdrop } from '../ui'
+import { ChooseChurch } from '../ui/ChooseChurch'
+import { Shell } from '../ui/Shell'
 
 const theme = { ...DefaultTheme, colors: { ...DefaultTheme.colors, background: 'transparent' } }
 
@@ -28,8 +28,20 @@ export default function Layout() {
 /** Every page has to be listed. Expo opens any page left out to people who are signed out. */
 const tabs = ['index', 'attendance', 'outings', 'visits', 'map', 'more']
 const others = [
-  'followup', 'route', 'meet', 'plan', 'fields', 'access', 'settings', 'import', 'suggestions/index', 'suggestions/[batch]',
-  'person/[id]', 'house/[id]', 'outing/[id]', 'connect',
+  'followup',
+  'route',
+  'meet',
+  'plan',
+  'fields',
+  'access',
+  'settings',
+  'import',
+  'suggestions/index',
+  'suggestions/[batch]',
+  'person/[id]',
+  'house/[id]',
+  'outing/[id]',
+  'connect',
 ]
 const quick = { animation: 'none' } as const
 
@@ -38,8 +50,12 @@ function Pages() {
   const stack = (
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Protected guard={!!token}>
-        {tabs.map((name) => <Stack.Screen key={name} name={name} options={quick} />)}
-        {others.map((name) => <Stack.Screen key={name} name={name} />)}
+        {tabs.map((name) => (
+          <Stack.Screen key={name} name={name} options={quick} />
+        ))}
+        {others.map((name) => (
+          <Stack.Screen key={name} name={name} />
+        ))}
       </Stack.Protected>
       <Stack.Screen name="sign-in" options={quick} />
     </Stack>

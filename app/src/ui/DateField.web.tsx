@@ -8,9 +8,10 @@ const two = (n: number) => String(n).padStart(2, '0')
 export function DateField({ title, mode, value, onChange }: DateFieldProps) {
   // Browsers report a year after its first digit, so what is typed stays here until it makes sense.
   const [draft, setDraft] = useState<string>()
-  const text = mode === 'date'
-    ? `${value.getFullYear()}-${two(value.getMonth() + 1)}-${two(value.getDate())}`
-    : `${two(value.getHours())}:${two(value.getMinutes())}`
+  const text =
+    mode === 'date'
+      ? `${value.getFullYear()}-${two(value.getMonth() + 1)}-${two(value.getDate())}`
+      : `${two(value.getHours())}:${two(value.getMinutes())}`
   const change = (entered: string) => {
     setDraft(entered)
     const next = new Date(value)
@@ -23,8 +24,19 @@ export function DateField({ title, mode, value, onChange }: DateFieldProps) {
   const { paddingHorizontal, paddingVertical, ...look } = StyleSheet.flatten(styles.input)!
   return (
     <Label title={title} style={{ flex: 1 }}>
-      <input type={mode} aria-label={title} value={draft ?? text} onChange={(event) => change(event.target.value)} onBlur={() => setDraft(undefined)}
-        style={{ ...look, padding: `${paddingVertical}px ${paddingHorizontal}px`, borderStyle: 'solid', boxSizing: 'border-box' }} />
+      <input
+        type={mode}
+        aria-label={title}
+        value={draft ?? text}
+        onChange={(event) => change(event.target.value)}
+        onBlur={() => setDraft(undefined)}
+        style={{
+          ...look,
+          padding: `${paddingVertical}px ${paddingHorizontal}px`,
+          borderStyle: 'solid',
+          boxSizing: 'border-box',
+        }}
+      />
     </Label>
   )
 }

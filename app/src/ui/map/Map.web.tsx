@@ -15,18 +15,34 @@ export function Map(props: MapProps) {
   useEffect(() => {
     const { center, zoom = 17 } = latest.current.center ? latest.current : unitedStates
     const created = new MapLibre({
-      container: element.current!, style: mapStyle, center, zoom, attributionControl: { compact: true }, dragRotate: false,
+      container: element.current!,
+      style: mapStyle,
+      center,
+      zoom,
+      attributionControl: { compact: true },
+      dragRotate: false,
       cooperativeGestures: latest.current.inPage,
     })
-    if (matchMedia('(pointer: fine)').matches) created.addControl(new NavigationControl({ showCompass: false }), 'bottom-left')
+    if (matchMedia('(pointer: fine)').matches)
+      created.addControl(new NavigationControl({ showCompass: false }), 'bottom-left')
     created.on('load', () => {
-      for (const [name, data] of Object.entries(sources(latest.current))) created.addSource(name, { type: 'geojson', data })
+      for (const [name, data] of Object.entries(sources(latest.current)))
+        created.addSource(name, { type: 'geojson', data })
       for (const layer of layers) created.addLayer(layer)
       setMap(created)
     })
     created.on('click', ({ point: { x, y }, lngLat }) => {
       const { onDot, onTap } = latest.current
-      const [hit] = onDot && created.getLayer('dot') ? created.queryRenderedFeatures([[x - 10, y - 10], [x + 10, y + 10]], { layers: ['dot'] }) : []
+      const [hit] =
+        onDot && created.getLayer('dot')
+          ? created.queryRenderedFeatures(
+              [
+                [x - 10, y - 10],
+                [x + 10, y + 10],
+              ],
+              { layers: ['dot'] },
+            )
+          : []
       if (hit) onDot!(hit.properties.id)
       else onTap?.({ lon: lngLat.lng, lat: lngLat.lat })
     })
@@ -41,7 +57,8 @@ export function Map(props: MapProps) {
   const data = JSON.stringify(sources(props))
   useEffect(() => {
     if (!map) return
-    for (const [name, value] of Object.entries(sources(latest.current))) map.getSource<GeoJSONSource>(name as SourceName)?.setData(value)
+    for (const [name, value] of Object.entries(sources(latest.current)))
+      map.getSource<GeoJSONSource>(name as SourceName)?.setData(value)
   }, [map, data])
 
   // Keeps the map's own buttons and credits clear of floating panels.
@@ -60,5 +77,9 @@ export function Map(props: MapProps) {
     else if (box) map.fitBounds(bounds(latest.current)!, { padding, maxZoom: 17, duration: 600 })
   }, [map, box, center?.lon, center?.lat, zoom])
 
-  return <View style={[{ backgroundColor: '#e6eff8' }, props.style]}><div ref={element} role="region" aria-label={props.label} style={{ position: 'absolute', inset: 0 }} /></View>
+  return (
+    <View style={[{ backgroundColor: '#e6eff8' }, props.style]}>
+      <div ref={element} role="region" aria-label={props.label} style={{ position: 'absolute', inset: 0 }} />
+    </View>
+  )
 }

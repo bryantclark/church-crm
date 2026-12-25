@@ -4,31 +4,51 @@ import { action, one } from '../action.ts'
 export const role = z.enum(['pastor', 'admin', 'visitation', 'attendance', 'outreach'])
 export type Role = z.infer<typeof role>
 
-export const churches = action(z.void(), (sql) => sql<{ id: string; name: string; roles: Role[]; assistants: boolean }[]>`
-  select id, name, roles::text[], assistants from my_churches()`)
+export const churches = action(
+  z.void(),
+  (sql) => sql<{ id: string; name: string; roles: Role[]; assistants: boolean }[]>`
+  select id, name, roles::text[], assistants from my_churches()`,
+)
 
-export const createChurch = action(z.object({ name: z.string().trim().min(1), pastor: z.string().trim().min(1) }), async (sql, { name, pastor }) =>
-  one(await sql<{ id: string }[]>`select create_church(${name}, ${pastor}) as id`))
+export const createChurch = action(
+  z.object({ name: z.string().trim().min(1), pastor: z.string().trim().min(1) }),
+  async (sql, { name, pastor }) => one(await sql<{ id: string }[]>`select create_church(${name}, ${pastor}) as id`),
+)
 
-export const getChurch = action(z.void(), async (sql) => one(await sql<{
-  id: string; name: string; timezone: string; absenceWeeks: number; contactExpiryMonths: number
-  address: string | null; lon: number | null; lat: number | null; assistants: boolean
-}[]>`
+export const getChurch = action(z.void(), async (sql) =>
+  one(
+    await sql<
+      {
+        id: string
+        name: string
+        timezone: string
+        absenceWeeks: number
+        contactExpiryMonths: number
+        address: string | null
+        lon: number | null
+        lat: number | null
+        assistants: boolean
+      }[]
+    >`
   select id, name, timezone, absence_weeks, contact_expiry_months, address,
          st_x(location::geometry) as lon, st_y(location::geometry) as lat,
          exists (select from ai_access) as assistants
-  from church`))
+  from church`,
+  ),
+)
 
 export const saveChurch = action(
-  z.object({
-    name: z.string().trim().min(1),
-    timezone: z.string(),
-    absenceWeeks: z.int().min(1).max(52),
-    contactExpiryMonths: z.int().min(1).max(120),
-    address: z.string().nullable(),
-    lon: z.number().nullable(),
-    lat: z.number().nullable(),
-  }).partial(),
+  z
+    .object({
+      name: z.string().trim().min(1),
+      timezone: z.string(),
+      absenceWeeks: z.int().min(1).max(52),
+      contactExpiryMonths: z.int().min(1).max(120),
+      address: z.string().nullable(),
+      lon: z.number().nullable(),
+      lat: z.number().nullable(),
+    })
+    .partial(),
   async (sql, { lon, lat, ...rest }) => {
     if (Object.keys(rest).length) one(await sql`update church set ${sql(rest)} returning id`)
     if (lon !== undefined && lat !== undefined)
@@ -41,10 +61,13 @@ export const allowAssistants = action(z.object({ allow: z.boolean() }), async (s
   else await sql`delete from ai_access`
 })
 
-export const listStaff = action(z.void(), (sql) => sql<{ id: string; name: string; email: string; roles: Role[] }[]>`
+export const listStaff = action(
+  z.void(),
+  (sql) => sql<{ id: string; name: string; email: string; roles: Role[] }[]>`
   select u.id, u.name, u.email, array_agg(m.role order by m.role)::text[] as roles
   from membership m join app_user u on u.id = m.user_id
-  group by u.id order by min(m.role), u.name`)
+  group by u.id order by min(m.role), u.name`,
+)
 
 export const setStaff = action(
   z.object({ email: z.email().toLowerCase(), name: z.string().trim().min(1), roles: z.array(role) }),
@@ -52,9 +75,18 @@ export const setStaff = action(
     one(await sql<{ id: string }[]>`select set_staff(${email}, ${name}, ${roles}::staff_role[]) as id`),
 )
 
-export const listLog = action(z.void(), (sql) => sql<{
-  id: string; user: string | null; action: string; person: string | null; at: Date
-}[]>`
+export const listLog = action(
+  z.void(),
+  (sql) => sql<
+    {
+      id: string
+      user: string | null
+      action: string
+      person: string | null
+      at: Date
+    }[]
+  >`
   select l.id, u.name as "user", l.action, p.name as person, l.at
   from access_log l left join app_user u on u.id = l.user_id left join person p on p.id = l.person_id
-  order by l.id desc limit 200`)
+  order by l.id desc limit 200`,
+)

@@ -5,8 +5,10 @@ import { env } from '../env.ts'
 
 export const getCalendar = action(z.void(), async (sql, _, who) => {
   await sql`insert into calendar default values on conflict do nothing`
-  const link = one(await sql<{ token: string; google: boolean }[]>`
-    select token, google_refresh_token is not null as google from calendar`)
+  const link = one(
+    await sql<{ token: string; google: boolean }[]>`
+    select token, google_refresh_token is not null as google from calendar`,
+  )
   return {
     feedUrl: `${env.URL}/calendar/${link.token}.ics`,
     google: link.google,

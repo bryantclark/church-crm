@@ -2,7 +2,10 @@ import { expect, test } from 'vitest'
 import { Tracker, type Sample } from '../src/outing/track.ts'
 
 type House = { id: string; lon: number; lat: number; x: number; y: number }
-const at = (x: number, y: number) => ({ lon: -84.19 + x / (111_320 * Math.cos((39.76 * Math.PI) / 180)), lat: 39.76 + y / 111_320 })
+const at = (x: number, y: number) => ({
+  lon: -84.19 + x / (111_320 * Math.cos((39.76 * Math.PI) / 180)),
+  lat: 39.76 + y / 111_320,
+})
 
 function randomizer(seed: number) {
   const next = () => (seed = (seed * 16807) % 2147483647) / 2147483647
@@ -12,12 +15,18 @@ function randomizer(seed: number) {
 /** Walks down one side of a street, going up to some doors and passing others. */
 function walk({ seed, noise, spacing, count = 30 }: { seed: number; noise: number; spacing: number; count?: number }) {
   const { next, normal } = randomizer(seed)
-  const houses: House[] = [22, -22].flatMap((y) => Array.from({ length: count }, (_, i) => ({ id: `${y}:${i}`, x: i * spacing, y, ...at(i * spacing, y) })))
+  const houses: House[] = [22, -22].flatMap((y) =>
+    Array.from({ length: count }, (_, i) => ({ id: `${y}:${i}`, x: i * spacing, y, ...at(i * spacing, y) })),
+  )
   const tracker = new Tracker<House>()
-  let clock = 0, x = -10, y = 7
+  let clock = 0,
+    x = -10,
+    y = 7
   // GPS error drifts slowly instead of jumping around, so consecutive readings share most of it.
-  let ex = normal() * noise, ey = normal() * noise
-  const visited: string[] = [], marked: string[] = []
+  let ex = normal() * noise,
+    ey = normal() * noise
+  const visited: string[] = [],
+    marked: string[] = []
   const tick = () => {
     clock += 2000
     ex = ex * 0.95 + normal() * noise * 0.31

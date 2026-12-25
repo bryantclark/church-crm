@@ -6,28 +6,42 @@ import type { Field } from './fields.ts'
 import type { VisitResult } from './houses.ts'
 
 export type Outing = {
-  id: string; name: string; startsAt: Date; endsAt: Date; formId: string | null
-  volunteers: { id: string; name: string }[]; houses: number; visited: number
+  id: string
+  name: string
+  startsAt: Date
+  endsAt: Date
+  formId: string | null
+  volunteers: { id: string; name: string }[]
+  houses: number
+  visited: number
 }
 
-export const listOutings = action(z.void(), (sql) => sql<Outing[]>`
+export const listOutings = action(
+  z.void(),
+  (sql) => sql<Outing[]>`
   select o.id, o.name, o.starts_at, o.ends_at, o.form_id,
     coalesce((select json_agg(json_build_object('id', v.user_id, 'name', u.name) order by u.name)
       from outing_volunteer v left join app_user u on u.id = v.user_id where v.outing_id = o.id), '[]') as volunteers,
     (select count(*)::int from outing_house h where h.outing_id = o.id) as houses,
     (select count(distinct house_id)::int from visit v where v.outing_id = o.id) as visited
-  from outing o order by o.starts_at desc`)
+  from outing o order by o.starts_at desc`,
+)
 
-export const listForms = action(z.void(), (sql) => sql<{ id: string; name: string; fieldIds: string[] }[]>`
+export const listForms = action(
+  z.void(),
+  (sql) => sql<{ id: string; name: string; fieldIds: string[] }[]>`
   select f.id, f.name, array(select field_id from form_field x where x.form_id = f.id order by position) as field_ids
-  from form f order by f.name`)
+  from form f order by f.name`,
+)
 
 export const saveForm = action(
   z.object({ id: z.uuid().optional(), name: z.string().trim().min(1), fieldIds: z.array(z.uuid()) }),
   async (sql, { id, name, fieldIds }) => {
-    const form = one(id
-      ? await sql<{ id: string }[]>`update form set name = ${name} where id = ${id} returning id`
-      : await sql<{ id: string }[]>`insert into form (name) values (${name}) returning id`)
+    const form = one(
+      id
+        ? await sql<{ id: string }[]>`update form set name = ${name} where id = ${id} returning id`
+        : await sql<{ id: string }[]>`insert into form (name) values (${name}) returning id`,
+    )
     await sql`delete from form_field where form_id = ${form.id}`
     if (fieldIds.length)
       await sql`insert into form_field ${sql(fieldIds.map((fieldId, position) => ({ formId: form.id, fieldId, position })))}`
@@ -36,13 +50,20 @@ export const saveForm = action(
 )
 
 export type OutingHouse = Point & {
-  id: string; address: string; unit: string; doNotVisit: boolean; skip: boolean; visited: boolean
+  id: string
+  address: string
+  unit: string
+  doNotVisit: boolean
+  skip: boolean
+  visited: boolean
 }
 
 /** Everything a phone needs to run the outing without a signal. */
 export const getOuting = action(z.object({ id: z.uuid() }), async (sql, { id }, who) => {
-  const outing = one(await sql<Pick<Outing, 'id' | 'name' | 'startsAt' | 'endsAt' | 'formId'>[]>`
-    select id, name, starts_at, ends_at, form_id from outing where id = ${id}`)
+  const outing = one(
+    await sql<Pick<Outing, 'id' | 'name' | 'startsAt' | 'endsAt' | 'formId'>[]>`
+    select id, name, starts_at, ends_at, form_id from outing where id = ${id}`,
+  )
   return {
     ...outing,
     houses: await sql<OutingHouse[]>`
@@ -59,7 +80,10 @@ export const getOuting = action(z.object({ id: z.uuid() }), async (sql, { id }, 
 })
 
 export type UploadedVisit = {
-  id: string; houseId: string; visitedAt: Date; result: VisitResult | null
+  id: string
+  houseId: string
+  visitedAt: Date
+  result: VisitResult | null
   /** Only the volunteer who made a visit can change it. */
   mine: boolean
   answers: Record<string, Answer['value']>
@@ -77,9 +101,11 @@ export const saveOuting = action(
     defaults: z.record(z.uuid(), z.json()).default({}),
   }),
   async (sql, { id, volunteerIds, houseIds, defaults, ...rest }) => {
-    const outing = one(id
-      ? await sql<{ id: string }[]>`update outing set ${sql(rest)} where id = ${id} returning id`
-      : await sql<{ id: string }[]>`insert into outing ${sql(rest)} returning id`)
+    const outing = one(
+      id
+        ? await sql<{ id: string }[]>`update outing set ${sql(rest)} where id = ${id} returning id`
+        : await sql<{ id: string }[]>`insert into outing ${sql(rest)} returning id`,
+    )
     await sql`delete from outing_volunteer where outing_id = ${outing.id} and user_id <> all (${volunteerIds}::uuid[])`
     await sql`insert into outing_volunteer (outing_id, user_id)
       select ${outing.id}, u from unnest(${volunteerIds}::uuid[]) u on conflict do nothing`
@@ -98,7 +124,12 @@ export const deleteOuting = action(z.object({ id: z.uuid() }), async (sql, { id 
 
 /** Adds every public address inside an outline drawn on the map to this church's houses, and returns them all. */
 export const housesInside = action(
-  z.object({ outline: z.array(z.object({ lon: z.number(), lat: z.number() })).min(3).max(200) }),
+  z.object({
+    outline: z
+      .array(z.object({ lon: z.number(), lat: z.number() }))
+      .min(3)
+      .max(200),
+  }),
   async (sql, { outline }) => {
     const ring = [...outline, outline[0]!].map(({ lon, lat }) => `${lon} ${lat}`).join(', ')
     const area = sql`st_geomfromtext(${`POLYGON((${ring}))`}, 4326)::geography`
@@ -115,13 +146,17 @@ export const housesInside = action(
 export const uploadVisits = action(
   z.object({
     outingId: z.uuid(),
-    visits: z.array(z.object({
-      id: z.uuid(),
-      houseId: z.uuid(),
-      visitedAt: z.coerce.date(),
-      result: z.enum(['no_answer', 'talked', 'declined', 'do_not_return']).nullable(),
-      answers: z.record(z.uuid(), z.json()),
-    })).max(500),
+    visits: z
+      .array(
+        z.object({
+          id: z.uuid(),
+          houseId: z.uuid(),
+          visitedAt: z.coerce.date(),
+          result: z.enum(['no_answer', 'talked', 'declined', 'do_not_return']).nullable(),
+          answers: z.record(z.uuid(), z.json()),
+        }),
+      )
+      .max(500),
   }),
   async (sql, { outingId, visits }) => {
     for (const visit of visits)
@@ -135,9 +170,17 @@ export const removeVisit = action(z.object({ id: z.uuid() }), async (sql, { id }
 
 export const addMissingHouse = action(
   z.object({
-    outingId: z.uuid(), address: z.string().trim().min(1), city: z.string().trim().min(1),
-    state: z.string().length(2), zip: z.string().regex(/^\d{5}$/), lon: z.number(), lat: z.number(),
+    outingId: z.uuid(),
+    address: z.string().trim().min(1),
+    city: z.string().trim().min(1),
+    state: z.string().length(2),
+    zip: z.string().regex(/^\d{5}$/),
+    lon: z.number(),
+    lat: z.number(),
   }),
-  async (sql, { outingId, address, city, state, zip, lon, lat }) => one(await sql<{ id: string | null }[]>`
-    select add_missing_house(${outingId}, ${address}, '', ${city}, ${state}, ${zip}, ${lon}, ${lat}) as id`),
+  async (sql, { outingId, address, city, state, zip, lon, lat }) =>
+    one(
+      await sql<{ id: string | null }[]>`
+    select add_missing_house(${outingId}, ${address}, '', ${city}, ${state}, ${zip}, ${lon}, ${lat}) as id`,
+    ),
 )

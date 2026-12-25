@@ -9,7 +9,7 @@ let browser: Browser
 const errors: string[] = []
 
 beforeAll(async () => {
-  [world, browser] = await Promise.all([makeWorld(3111), chromium.launch()])
+  ;[world, browser] = await Promise.all([makeWorld(3111), chromium.launch()])
   church = await fillChurch(world)
 }, 60_000)
 afterAll(async () => {
@@ -20,43 +20,71 @@ afterAll(async () => {
 
 const phone = { width: 390, height: 844 }
 const computer = { width: 1360, height: 900 }
-const emptyMap = { version: 8, sources: {}, layers: [], glyphs: 'https://tiles.openfreemap.org/{fontstack}/{range}.pbf' }
+const emptyMap = {
+  version: 8,
+  sources: {},
+  layers: [],
+  glyphs: 'https://tiles.openfreemap.org/{fontstack}/{range}.pbf',
+}
 
 /** Opens the app in its own browser window, signed in when given an email. */
 async function open(email?: string, path = '/', viewport = phone) {
   const context = await browser.newContext({ viewport, timezoneId: 'America/New_York', acceptDownloads: true })
   context.setDefaultTimeout(8000)
-  await context.route(/openfreemap/, (route) => route.fulfill(route.request().url().endsWith('.pbf') ? { body: '' } : { json: emptyMap }))
+  await context.route(/openfreemap/, (route) =>
+    route.fulfill(route.request().url().endsWith('.pbf') ? { body: '' } : { json: emptyMap }),
+  )
   // A stand-in for GPS. Tests call window.stand() to stay somewhere for a while.
   await context.addInitScript(() => {
     let onSample: PositionCallback
     let clock = Date.now()
-    navigator.geolocation.watchPosition = (callback) => { onSample = callback; return 1 }
+    navigator.geolocation.watchPosition = (callback) => {
+      onSample = callback
+      return 1
+    }
     Object.assign(window, {
       stand: (lon: number, lat: number, seconds: number) => {
         for (let second = 0; second < seconds; second++)
-          onSample({ coords: { longitude: lon, latitude: lat, accuracy: 5 }, timestamp: (clock += 1000) } as GeolocationPosition)
+          onSample({
+            coords: { longitude: lon, latitude: lat, accuracy: 5 },
+            timestamp: (clock += 1000),
+          } as GeolocationPosition)
       },
     })
   })
   if (email) {
     const { token } = await world.signIn(email)
-    await context.addInitScript((session) => localStorage.getItem('session') ?? localStorage.setItem('session', session),
-      JSON.stringify({ token, email, server: world.url, church: church.church }))
+    await context.addInitScript(
+      (session) => localStorage.getItem('session') ?? localStorage.setItem('session', session),
+      JSON.stringify({ token, email, server: world.url, church: church.church }),
+    )
   }
   const page = await context.newPage()
-  page.on('pageerror', (error) => { if (page.url().startsWith(world.url)) errors.push(`${page.url()} ${error.message}`) })
+  page.on('pageerror', (error) => {
+    if (page.url().startsWith(world.url)) errors.push(`${page.url()} ${error.message}`)
+  })
   await page.goto(world.url + path)
   return page
 }
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: true })
 const see = (page: Page, text: string | RegExp) => page.getByText(text).first().waitFor()
 const stand = (page: Page, { lon, lat }: { lon: number; lat: number }, seconds = 30) =>
-  page.evaluate(([x, y, time]) => (window as never as { stand: (...args: number[]) => void }).stand(x!, y!, time!), [lon, lat, seconds])
+  page.evaluate(
+    ([x, y, time]) => (window as never as { stand: (...args: number[]) => void }).stand(x!, y!, time!),
+    [lon, lat, seconds],
+  )
 
 test.concurrent('every page asks for a sign-in first', async () => {
   const files = await readdir('../app/src/app', { recursive: true })
-  const paths = files.filter((file) => file.endsWith('.tsx') && !file.startsWith('_')).map((file) => `/${file.slice(0, -4).replace(/\[\w+\]/, church.outing).replace(/index$/, '')}`)
+  const paths = files
+    .filter((file) => file.endsWith('.tsx') && !file.startsWith('_'))
+    .map(
+      (file) =>
+        `/${file
+          .slice(0, -4)
+          .replace(/\[\w+\]/, church.outing)
+          .replace(/index$/, '')}`,
+    )
   const page = await open()
   for (const path of paths) {
     await page.goto(world.url + path)
@@ -104,7 +132,9 @@ test.concurrent('a visitation worker sees only the people assigned to them', asy
   await page.getByText('Thomas Adeyemi').click()
   await page.getByLabel('New note').fill('He would love a call from you.')
   await button(page, 'Save note').click()
-  await expect.poll(async () => (await church.call('getPerson', { id: church.ids['Thomas Adeyemi'] })).notes.length).toBe(1)
+  await expect
+    .poll(async () => (await church.call('getPerson', { id: church.ids['Thomas Adeyemi'] })).notes.length)
+    .toBe(1)
   expect(await page.getByText('He would love').count()).toBe(0)
   await page.goto(`${world.url}/person/${church.ids['Mabel Stroud']}`)
   await see(page, /not found|find/i)
@@ -120,7 +150,11 @@ test.concurrent('an attendance volunteer marks people, even without a signal', a
   await see(page, 'No signal')
   await page.context().setOffline(false)
   const [gathering] = await church.call('listGatherings')
-  const here = async () => (await church.call('getRoster', { gatheringId: gathering.id })).filter((one: any) => one.present).map((one: any) => one.name).sort()
+  const here = async () =>
+    (await church.call('getRoster', { gatheringId: gathering.id }))
+      .filter((one: any) => one.present)
+      .map((one: any) => one.name)
+      .sort()
   await expect.poll(here, { timeout: 8000 }).toEqual(['Arlene Buckner', 'Denise Pell', 'Harold Bright'])
   expect(await page.getByText('555-').count()).toBe(0)
 })
@@ -129,7 +163,11 @@ test.concurrent('an outing marks itself, works without a signal, and leaves noth
   const page = await open('marcy@example.com')
   await page.getByText('Alder Street walk').click()
   await button(page, 'Start walking').click()
-  const [first, second, third] = church.houses as [typeof church.houses[0], typeof church.houses[0], typeof church.houses[0]]
+  const [first, second, third] = church.houses as [
+    (typeof church.houses)[0],
+    (typeof church.houses)[0],
+    (typeof church.houses)[0],
+  ]
   await stand(page, first)
   await see(page, /Marked visited at/)
   await button(page, 'Talked').click()
@@ -144,9 +182,12 @@ test.concurrent('an outing marks itself, works without a signal, and leaves noth
   await page.reload().catch(() => {}) // The website itself needs a signal to reload, but what was saved must survive.
   await page.context().setOffline(false)
   await page.goto(`${world.url}/outing/${church.outing}`)
-  const visits = async () => (await church.call('getOuting', { id: church.outing })).visits.map((visit: any) => visit.houseId).sort()
+  const visits = async () =>
+    (await church.call('getOuting', { id: church.outing })).visits.map((visit: any) => visit.houseId).sort()
   await expect.poll(visits, { timeout: 8000 }).toEqual([first.id, second.id].sort())
-  const answers = (await church.call('getOuting', { id: church.outing })).visits.flatMap((visit: any) => Object.values(visit.answers))
+  const answers = (await church.call('getOuting', { id: church.outing })).visits.flatMap((visit: any) =>
+    Object.values(visit.answers),
+  )
   expect(answers).toContain('Looking')
   expect(answers).toContain('Welcome booklet')
 
@@ -159,7 +200,12 @@ test.concurrent('an outing marks itself, works without a signal, and leaves noth
 async function makeOuting(name: string, startsAt: string, endsAt: string, volunteer = church.staff.outreach) {
   const [form] = await church.call('listForms')
   const { id } = await church.call('saveOuting', {
-    name, startsAt, endsAt, formId: form.id, volunteerIds: [volunteer], houseIds: church.houses.map((house) => house.id),
+    name,
+    startsAt,
+    endsAt,
+    formId: form.id,
+    volunteerIds: [volunteer],
+    houseIds: church.houses.map((house) => house.id),
   })
   return { id, visits: async () => (await church.call('getOuting', { id })).visits.map((visit: any) => visit.houseId) }
 }
@@ -167,7 +213,7 @@ async function makeOuting(name: string, startsAt: string, endsAt: string, volunt
 test.concurrent('a visit taken back and marked again without a signal still gets through', async ({ expect }) => {
   const outing = await makeOuting('Elm walk', days(-0.02), days(0.1))
   const page = await open('marcy@example.com', `/outing/${outing.id}`)
-  const [first, second] = church.houses as [typeof church.houses[0], typeof church.houses[0]]
+  const [first, second] = church.houses as [(typeof church.houses)[0], (typeof church.houses)[0]]
   await button(page, 'Start walking').click()
   await stand(page, first)
   await see(page, /Marked visited at/)
@@ -180,12 +226,18 @@ test.concurrent('a visit taken back and marked again without a signal still gets
   await see(page, /Marked visited at/)
   await stand(page, second, 90)
   await page.context().setOffline(false)
-  await expect.poll(async () => (await outing.visits()).sort(), { timeout: 40_000 }).toEqual([first.id, second.id].sort())
+  await expect
+    .poll(async () => (await outing.visits()).sort(), { timeout: 40_000 })
+    .toEqual([first.id, second.id].sort())
 }, 60_000)
 
 test.concurrent('signing out mid-outing warns, then leaves nothing for the next person', async ({ expect }) => {
   // Someone of their own, since signing out ends their session everywhere.
-  const { id: volunteer } = await church.call('setStaff', { email: 'dale@example.com', name: 'Dale Finch', roles: ['outreach'] })
+  const { id: volunteer } = await church.call('setStaff', {
+    email: 'dale@example.com',
+    name: 'Dale Finch',
+    roles: ['outreach'],
+  })
   const outing = await makeOuting('Pine walk', days(-0.02), days(0.1), volunteer)
   const page = await open('dale@example.com', `/outing/${outing.id}`)
   await button(page, 'Start walking').click()
@@ -213,7 +265,10 @@ test.concurrent('a finished outing stays open to look back at', async ({ expect 
 test.concurrent('a blocked location is explained', async () => {
   const page = await open('marcy@example.com', `/outing/${church.outing}`)
   await page.evaluate(() => {
-    navigator.geolocation.watchPosition = (_, onError) => { setTimeout(() => onError!({ code: 1, PERMISSION_DENIED: 1 } as GeolocationPositionError), 50); return 1 }
+    navigator.geolocation.watchPosition = (_, onError) => {
+      setTimeout(() => onError!({ code: 1, PERMISSION_DENIED: 1 } as GeolocationPositionError), 50)
+      return 1
+    }
   })
   await button(page, 'Start walking').click()
   await see(page, /Allow location/)
@@ -222,7 +277,11 @@ test.concurrent('a blocked location is explained', async () => {
 
 test.concurrent('a typed birthday and an unclear number are handled', async ({ expect }) => {
   const born = church.field('Birthday')
-  const { id } = await church.call('savePerson', { name: 'Opal Reyes', status: 'visitor', answers: { [born]: '1979-01-01' } })
+  const { id } = await church.call('savePerson', {
+    name: 'Opal Reyes',
+    status: 'visitor',
+    answers: { [born]: '1979-01-01' },
+  })
   const page = await open('samuel@example.com', `/person/${id}`)
   await button(page, 'Edit card').click()
   await page.getByLabel('Birthday').pressSequentially('05061980')
@@ -253,7 +312,13 @@ test.concurrent('a spreadsheet goes in and comes out', async ({ expect }) => {
   const page = await open('samuel@example.com', '/import', computer)
   const choosing = page.waitForEvent('filechooser')
   await button(page, 'Choose a file').click()
-  await (await choosing).setFiles({ name: 'people.csv', mimeType: 'text/csv', buffer: Buffer.from('Name,Cell,Address,City,State,Zip\nOpal Reyes,555-0177,318 Birch St,Fairview,OH,45000\n') })
+  await (
+    await choosing
+  ).setFiles({
+    name: 'people.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from('Name,Cell,Address,City,State,Zip\nOpal Reyes,555-0177,318 Birch St,Fairview,OH,45000\n'),
+  })
   await button(page, 'Add 1 person').click()
   await see(page, 'Added 1 person')
   await page.goto(`${world.url}/settings`)

@@ -7,7 +7,9 @@ const days = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString()
 const at = (address: string) => ({ address, city: 'Dayton', state: 'OH', zip: '45402' })
 
 let it: Awaited<ReturnType<typeof makeChurch>>
-beforeAll(async () => { it = await makeChurch() })
+beforeAll(async () => {
+  it = await makeChurch()
+})
 afterEach(() => vi.unstubAllGlobals())
 
 test('signing in needs the right code, and requests need a token', async () => {
@@ -36,9 +38,13 @@ test('attendance, falling away and follow up', async () => {
   const today = await pastor('saveGathering', { name: 'Sunday', startsAt: days(0) })
   await attendance('addVisitor', { gatheringId: today.id, personId: randomUUID(), name: 'Rita Vance' })
   expect(await attendance('getRoster', { gatheringId: today.id })).toMatchObject([
-    { name: 'Mabel Stroud', present: false, usual: true }, { name: 'Rita Vance', present: true, usual: false }])
+    { name: 'Mabel Stroud', present: false, usual: true },
+    { name: 'Rita Vance', present: true, usual: false },
+  ])
 
-  expect(await pastor('listAbsent')).toMatchObject([{ name: 'Mabel Stroud', weeksAway: 5, weeksPresent: 3, visitors: [] }])
+  expect(await pastor('listAbsent')).toMatchObject([
+    { name: 'Mabel Stroud', weeksAway: 5, weeksPresent: 3, visitors: [] },
+  ])
   const card = await pastor('getPerson', { id })
   expect(card.weeks.filter(Boolean)).toHaveLength(3)
   await pastor('assignVisit', { personId: id, userId: it.ids.visitation })
@@ -64,8 +70,12 @@ test('answers can be changed and cleared', async () => {
 test('routes and meeting places leave out hidden addresses', async () => {
   const { pastor } = it.as
   const ids: string[] = []
-  for (const [i, lon] of [-84.19, -84.10, -84.18, -84.11].entries()) {
-    const { id } = await pastor('savePerson', { name: `Stop ${i}`, address: at(`${i} Route St`), addressHidden: i === 3 })
+  for (const [i, lon] of [-84.19, -84.1, -84.18, -84.11].entries()) {
+    const { id } = await pastor('savePerson', {
+      name: `Stop ${i}`,
+      address: at(`${i} Route St`),
+      addressHidden: i === 3,
+    })
     const { houses } = await pastor('getPerson', { id })
     await pastor('updateHouse', { id: houses[0].id, location: { lon, lat: 39.76 } })
     ids.push(id)
@@ -92,11 +102,16 @@ test('asking the same visitor again keeps the time they booked', async () => {
 })
 
 test('the shortest route matches trying every order', () => {
-  const permute = <T>(list: T[]): T[][] => (list.length < 2 ? [list] : list.flatMap((x, i) => permute(list.toSpliced(i, 1)).map((r) => [x, ...r])))
-  const length = (r: { lon: number; lat: number }[]) => r.slice(1).reduce((s, p, i) => s + Math.hypot((p.lon - r[i]!.lon) * Math.cos(39.7 * Math.PI / 180), p.lat - r[i]!.lat), 0)
+  const permute = <T>(list: T[]): T[][] =>
+    list.length < 2 ? [list] : list.flatMap((x, i) => permute(list.toSpliced(i, 1)).map((r) => [x, ...r]))
+  const length = (r: { lon: number; lat: number }[]) =>
+    r
+      .slice(1)
+      .reduce((s, p, i) => s + Math.hypot((p.lon - r[i]!.lon) * Math.cos((39.7 * Math.PI) / 180), p.lat - r[i]!.lat), 0)
   let seed = 7
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
-  let total = 0, best = 0
+  let total = 0,
+    best = 0
   for (let n = 0; n < 40; n++) {
     const [start, ...rest] = Array.from({ length: 7 }, () => ({ lon: -84 + random() / 10, lat: 39.7 + random() / 10 }))
     total += length(shortest([start!, ...rest]))
@@ -125,7 +140,10 @@ test('an outing: offline uploads, retries, a wrong house and do not return', asy
   await send({})
   await send({})
   const flags = async (who: typeof pastor) => (await who('getOuting', { id })).houses.map((h: any) => h.visited)
-  expect([await flags(outreach), await flags(pastor)]).toEqual([[false, false], [true, false]])
+  expect([await flags(outreach), await flags(pastor)]).toEqual([
+    [false, false],
+    [true, false],
+  ])
   // Moved next door, then the first house marked again, all in one upload with the new visit first.
   const again = { ...visit, id: randomUUID() }
   await outreach('uploadVisits', { outingId: id, visits: [again, { ...visit, houseId: houses[1] }] })
@@ -135,7 +153,9 @@ test('an outing: offline uploads, retries, a wrong house and do not return', asy
   await expect(outreach('getOuting', { id })).resolves.toMatchObject({ houses: [], visits: [] })
   await send({ houseId: houses[1], result: 'do_not_return', answers: { [offline.questions[0].id]: 'Yes' } })
   const seen = await pastor('getOuting', { id })
-  expect(seen.visits).toMatchObject([{ houseId: houses[1], result: 'do_not_return', answers: { [offline.questions[0].id]: 'Yes' } }])
+  expect(seen.visits).toMatchObject([
+    { houseId: houses[1], result: 'do_not_return', answers: { [offline.questions[0].id]: 'Yes' } },
+  ])
   expect(seen.houses[1].doNotVisit).toBe(true)
   await send({ houseId: houses[1], result: 'talked' })
   expect((await pastor('getOuting', { id })).houses[1].doNotVisit).toBe(false)
@@ -145,7 +165,12 @@ test('real addresses fill in map points and outing areas', async () => {
   const { pastor, outreach } = it.as
   expect(await pastor('searchAddresses', { text: '1 point' })).toMatchObject([{ address: '1 Point St', zip: '45402' }])
   const { id } = await pastor('savePerson', { name: 'Pam', address: at('1 Point St') })
-  const outline = [[-83.0005, 38.9], [-83.0025, 38.9], [-83.0025, 39.1], [-83.0005, 39.1]].map(([lon, lat]) => ({ lon, lat }))
+  const outline = [
+    [-83.0005, 38.9],
+    [-83.0025, 38.9],
+    [-83.0025, 39.1],
+    [-83.0005, 39.1],
+  ].map(([lon, lat]) => ({ lon, lat }))
   const houses = await pastor('housesInside', { outline })
   expect(houses.map((h: any) => h.address)).toEqual(['1 Point St', '2 Point St'])
   expect((await pastor('getPerson', { id })).houses[0].id).toBe(houses[0].id)
@@ -167,12 +192,18 @@ test('a pastor can view as another role, and nobody else can', async () => {
 test('import, export and the log', async () => {
   const { pastor } = it.as
   const email = (await pastor('listFields')).find((f: any) => f.name === 'Email').id
-  await pastor('importPeople', { rows: [{ name: 'Ira Import', address: at('5 Import Rd'), answers: { [email]: 'ira@example.com' } }] })
-  await expect(pastor('importPeople', { rows: [{ name: 'Half Done' }, { name: 'Bad', answers: { [randomUUID()]: 'x' } }] })).rejects.toThrow()
+  await pastor('importPeople', {
+    rows: [{ name: 'Ira Import', address: at('5 Import Rd'), answers: { [email]: 'ira@example.com' } }],
+  })
+  await expect(
+    pastor('importPeople', { rows: [{ name: 'Half Done' }, { name: 'Bad', answers: { [randomUUID()]: 'x' } }] }),
+  ).rejects.toThrow()
   const everything = JSON.stringify(await pastor('exportAll'))
   expect(everything).toContain('ira@example.com')
   expect(everything).not.toContain('Half Done')
-  expect((await pastor('listLog')).map((row: any) => row.action)).toEqual(expect.arrayContaining(['import', 'export', 'open']))
+  expect((await pastor('listLog')).map((row: any) => row.action)).toEqual(
+    expect.arrayContaining(['import', 'export', 'open']),
+  )
 })
 
 test('calendar feed', async () => {

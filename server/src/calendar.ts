@@ -28,8 +28,17 @@ export async function feed(token: string) {
     ...(event.address ? [`LOCATION:${escape(event.address)}`] : []),
     'END:VEVENT',
   ])
-  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Church Cards//EN', 'X-WR-CALNAME:Church visits', ...lines, 'END:VCALENDAR', '']
-    .map(fold).join('\r\n')
+  return [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//Church Cards//EN',
+    'X-WR-CALNAME:Church visits',
+    ...lines,
+    'END:VCALENDAR',
+    '',
+  ]
+    .map(fold)
+    .join('\r\n')
 }
 
 // Direct connection to Google ----------------------------------------------------------------------
@@ -58,14 +67,18 @@ export async function finishGoogle(code: string, signedState: string) {
   const { expires, ...who } = JSON.parse(Buffer.from(state, 'base64url').toString()) as Who & { expires: number }
   if (expires < Date.now()) throw new Error('Expired')
   const { refresh_token } = await googleToken({ grant_type: 'authorization_code', code, redirect_uri: redirectUri })
-  await as(who, (sql) => sql`insert into calendar ${sql({ googleRefreshToken: refresh_token! })}
-    on conflict (church_id, user_id) do update set google_refresh_token = excluded.google_refresh_token`)
+  await as(
+    who,
+    (sql) => sql`insert into calendar ${sql({ googleRefreshToken: refresh_token! })}
+    on conflict (church_id, user_id) do update set google_refresh_token = excluded.google_refresh_token`,
+  )
   await syncCalendar(who)
 }
 
 async function google<T>(url: string, init: RequestInit): Promise<T | undefined> {
   const response = await fetch(url, { ...init, signal: AbortSignal.timeout(10_000) })
-  if (!response.ok && response.status !== 404 && response.status !== 410) throw new Error(`Google answered ${response.status}`)
+  if (!response.ok && response.status !== 404 && response.status !== 410)
+    throw new Error(`Google answered ${response.status}`)
   return response.ok && response.status !== 204 ? ((await response.json()) as T) : undefined
 }
 
@@ -77,14 +90,18 @@ const googleToken = async (body: Record<string, string>) =>
 
 /** Makes the user's upcoming visits in Google Calendar match the app. */
 export async function syncCalendar(who: Who) {
-  const [link] = await as(who, (sql) => sql<{ token: string; googleRefreshToken: string | null }[]>`
-    select token, google_refresh_token from calendar`)
+  const [link] = await as(
+    who,
+    (sql) => sql<{ token: string; googleRefreshToken: string | null }[]>`
+    select token, google_refresh_token from calendar`,
+  )
   if (!link?.googleRefreshToken) return
   const { access_token } = await googleToken({ grant_type: 'refresh_token', refresh_token: link.googleRefreshToken })
   const headers = { authorization: `Bearer ${access_token}`, 'content-type': 'application/json' }
   const calendar = 'https://www.googleapis.com/calendar/v3/calendars/primary/events'
   const now = new Date()
-  const wanted = (await events(link.token)).filter((event) => event.startsAt > now)
+  const wanted = (await events(link.token))
+    .filter((event) => event.startsAt > now)
     .map((event) => ({ ...event, googleId: event.id.replaceAll('-', '') }))
   const current = await google<{ items: { id: string }[] }>(
     `${calendar}?${new URLSearchParams({ privateExtendedProperty: `churchCards=${who.church}`, timeMin: now.toISOString(), maxResults: '2500' })}`,

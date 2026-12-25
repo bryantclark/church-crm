@@ -22,12 +22,15 @@
       "@react-native-community/datetimepicker",
       "@maplibre/maplibre-react-native",
       ["expo-splash-screen", { "backgroundColor": "#eaf2fb" }],
-      ["expo-location", {
-        "locationWhenInUsePermission": "During an outing, your location marks each house you visit. Your path is never saved.",
-        "locationAlwaysAndWhenInUsePermission": false,
-        "locationAlwaysPermission": false,
-        "isAndroidForegroundServiceEnabled": true
-      }]
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "During an outing, your location marks each house you visit. Your path is never saved.",
+          "locationAlwaysAndWhenInUsePermission": false,
+          "locationAlwaysPermission": false,
+          "isAndroidForegroundServiceEnabled": true
+        }
+      ]
     ],
     "experiments": { "typedRoutes": true }
   }

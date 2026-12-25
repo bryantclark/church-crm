@@ -4,7 +4,9 @@ import type { Role } from '../src/actions/church.ts'
 
 const codes = new Map<string, string>()
 vi.mock('../src/mail.ts', () => ({
-  sendMail: async (to: string, subject: string) => { codes.set(to, subject.slice(0, 6)) },
+  sendMail: async (to: string, subject: string) => {
+    codes.set(to, subject.slice(0, 6))
+  },
 }))
 /** Stands in for the file Claude publishes to identify itself. */
 export const claude = {
@@ -31,16 +33,28 @@ export const post = (path: string, body?: unknown, headers: Record<string, strin
 export async function signIn(email: string) {
   await post('/api/auth/email-otp/send-verification-otp', { email, type: 'sign-in' })
   const response = await post('/api/auth/sign-in/email-otp', { email, otp: codes.get(email) })
-  return { token: response.headers.get('set-auth-token')!, cookie: response.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ') }
+  return {
+    token: response.headers.get('set-auth-token')!,
+    cookie: response.headers
+      .getSetCookie()
+      .map((c) => c.split(';')[0])
+      .join('; '),
+  }
 }
 
 /** Calls an action. Throws `403: message` and so on when it is refused. */
-export const caller = (token: string, church?: string, viewAs?: string) => async (action: string, input?: unknown): Promise<any> => {
-  const response = await post(`/api/${action}`, input, { authorization: `Bearer ${token}`, ...(church && { 'x-church': church }), ...(viewAs && { 'x-view-as': viewAs }) })
-  const body = await response.json()
-  if (!response.ok) throw new Error(`${response.status}: ${body.error}`)
-  return body
-}
+export const caller =
+  (token: string, church?: string, viewAs?: string) =>
+  async (action: string, input?: unknown): Promise<any> => {
+    const response = await post(`/api/${action}`, input, {
+      authorization: `Bearer ${token}`,
+      ...(church && { 'x-church': church }),
+      ...(viewAs && { 'x-view-as': viewAs }),
+    })
+    const body = await response.json()
+    if (!response.ok) throw new Error(`${response.status}: ${body.error}`)
+    return body
+  }
 
 export type Call = ReturnType<typeof caller>
 
