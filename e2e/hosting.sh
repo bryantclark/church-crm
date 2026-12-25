@@ -1,5 +1,5 @@
 #!/bin/bash
-# Follows docs/hosting.md on this machine: sets up, signs in, updates, loses everything and restores it.
+# Follows docs/hosting.md on this machine: sets up, signs in, updates, restores a copy, and moves to a new server.
 # Uses ports 80 and 443. Takes the committed files, and builds the app unless SKIP_BUILD is set.
 set -eo pipefail
 cd "$(dirname "$0")/.."
@@ -9,22 +9,33 @@ finish() {
   code=$?
   [ $code = 0 ] || docker compose logs --tail 20
   docker compose down --volumes --timeout 1 2>/dev/null
-  docker run --rm -v "$folder:/it" caddy:2 rm -rf /it/backups
+  docker run --rm -v "$folder:/it" caddy:2 rm -rf /it/old/backups /it/new/backups /it/elsewhere
   rm -rf "$folder"
   exit $code
 }
-git archive HEAD | tar x -C "$folder"
-cd "$folder"
+mkdir "$folder"/{old,new,elsewhere}
+for server in old new; do git archive HEAD | tar x -C "$folder/$server"; done
+cd "$folder/old"
 trap finish EXIT
 
 post() { curl -sk --fail-with-body --retry 40 --retry-delay 1 --retry-connrefused --max-time 10 "https://localhost/api/$1" \
   -H 'content-type: application/json' -H 'origin: https://localhost' -H "authorization: Bearer $token" -H "x-church: $church" -d "$2" "${@:3}"; }
 query() { docker compose exec -T db psql -U postgres -qAt church_cards -c "$1"; }
+restore() {
+  docker compose stop app 2>/dev/null
+  docker compose exec -T db dropdb -U postgres --force church_cards
+  docker compose exec -T db createdb -U postgres church_cards
+  docker compose exec -T backup pg_restore -h db -U postgres -d church_cards "/$1"
+  docker compose up -d 2>/dev/null
+}
 step() { echo "== $1"; }
 
 step 'set up'
 printf 'localhost\n\ncards@example.com\n' | scripts/setup.sh 2>/dev/null
-[ -n "$SKIP_BUILD" ] || docker compose build -q app
+# A folder stands in for the storage service.
+sed -i 's/^# COMPOSE_PROFILES/COMPOSE_PROFILES/; s|^OFFSITE=.*|OFFSITE=/elsewhere|' .env
+echo 'services: { offsite: { volumes: [../elsewhere:/elsewhere] } }' > compose.override.yaml
+[ -n "$SKIP_BUILD" ] || docker compose build -q app db
 docker compose up -d --quiet-pull 2>/dev/null
 
 step 'sign in and add a church and a person'
@@ -43,15 +54,23 @@ docker compose up -d 2>/dev/null
 step 'lose everyone, then restore the copy saved before the update'
 query 'delete from person'
 backup=$(ls backups/before-999-pet-*.dump)
-docker compose stop app 2>/dev/null
-docker compose exec db dropdb -U postgres --force church_cards
-docker compose exec db createdb -U postgres church_cards
-docker compose exec backup pg_restore -h db -U postgres -d church_cards "/$backup"
-docker compose up -d 2>/dev/null
+restore "$backup"
 post listPeople '' | grep -q 'Mabel Stroud'
 [ "$(query "select count(*) from pet")" = 0 ]
 
 step 'tonight'\''s copy'
-pg_restore=$(docker compose exec -T backup pg_restore -l "/$(ls backups/20*.dump)")
-grep -q 'TABLE DATA public person' <<< "$pg_restore"
+tonight=$(docker compose exec -T backup pg_restore -l "/$(ls backups/20*.dump)")
+grep -q 'TABLE DATA public person' <<< "$tonight"
+
+step 'lose the server, and start again on a new one'
+docker compose restart offsite 2>/dev/null
+copied() { docker compose exec -T offsite restic ls latest 2>/dev/null; }
+for _ in {1..40}; do grep -q "$backup" <<< "$(copied)" && break; sleep 1; done
+docker compose down --volumes --timeout 1 2>/dev/null
+cp .env compose.override.yaml ../new
+cd ../new
+docker compose run --rm offsite 'restic restore latest --target /' > /dev/null 2>&1
+docker compose up -d 2>/dev/null
+restore "$backup"
+post listPeople '' | grep -q 'Mabel Stroud'
 echo 'Hosting works.'

@@ -22,5 +22,11 @@ CHURCHES=one
 # Optional, for adding visits straight to Google Calendar. See docs/hosting.md.
 GOOGLE_CLIENT_ID=
 GOOGLE_CLIENT_SECRET=
+# Optional, for encrypted copies of the backups somewhere else. See docs/hosting.md.
+# COMPOSE_PROFILES=offsite
+OFFSITE=s3:https://ACCOUNT.r2.cloudflarestorage.com/BUCKET
+OFFSITE_KEY_ID=
+OFFSITE_KEY=
+OFFSITE_PASSWORD=$(random)
 END
 echo 'Saved to .env. Now run: docker compose up -d'

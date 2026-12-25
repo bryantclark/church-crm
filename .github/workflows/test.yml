@@ -25,7 +25,9 @@ jobs:
       - run: npm test
 
   hosting:
-    runs-on: ubuntu-24.04
+    # Oracle's free servers use ARM.
+    strategy: { matrix: { machine: [ubuntu-24.04, ubuntu-24.04-arm] } }
+    runs-on: ${{ matrix.machine }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
