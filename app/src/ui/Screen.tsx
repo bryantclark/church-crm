@@ -1,8 +1,9 @@
-import { router, usePathname } from 'expo-router'
+import { usePathname } from 'expo-router'
 import { ChevronLeft } from 'lucide-react-native'
 import type { ReactNode } from 'react'
 import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { goBack } from '../lib/goBack'
 import { pages, useMe } from '../lib/roles'
 import { useSession } from '../lib/session'
 import { AccountButton } from './Account'
@@ -21,7 +22,7 @@ export function useDock() {
 }
 
 const BackButton = () => (
-  <Tap onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} style={{ alignSelf: 'flex-start' }}>
+  <Tap onPress={goBack} style={{ alignSelf: 'flex-start' }}>
     <Glass
       style={{
         borderRadius: 999,

@@ -1,9 +1,9 @@
-import { router } from 'expo-router'
 import { Check, Pencil } from 'lucide-react-native'
 import { useState } from 'react'
 import { View } from 'react-native'
 import { useAction, useChange, type Output } from '../lib/api'
 import { day, nameOf } from '../lib/format'
+import { goBack } from '../lib/goBack'
 import { useMe } from '../lib/roles'
 import { Avatar, Confirm, Grow, IconButton, Item, Panel, Problem, Row, Stack, StatusTag, T, Toggle, color } from '../ui'
 import { AnswerInput, AnswerText } from './answers'
@@ -14,7 +14,7 @@ import { Notes } from './Notes'
 
 type PersonCardProps = { id: string; startEditing?: boolean; onDeleted?: () => void }
 
-export function PersonCard({ id, startEditing = false, onDeleted = router.back }: PersonCardProps) {
+export function PersonCard({ id, startEditing = false, onDeleted = goBack }: PersonCardProps) {
   const { lead, pastor, has } = useMe()
   const { data: person, error } = useAction('getPerson', { id })
   const [editing, setEditing] = useState(startEditing)

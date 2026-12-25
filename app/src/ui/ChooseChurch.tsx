@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { signOut, useAction, useChange } from '../lib/api'
+import { signOut, useAction, useChange, type Output } from '../lib/api'
 import { roleNames } from '../lib/roles'
 import { setSession } from '../lib/session'
 import { Button, Link } from './buttons'
@@ -11,8 +11,7 @@ import { Problem } from './notices'
 import { T } from './text'
 
 /** Shown until someone picks a church. With only one, it is picked for them. */
-export function ChooseChurch({ error }: { error: Error | null }) {
-  const { data: churches = [] } = useAction('churches')
+export function ChooseChurch({ churches }: { churches: Output<'churches'> }) {
   const { data: canCreate } = useAction('canCreateChurch')
   const [adding, setAdding] = useState(false)
   const [name, setName] = useState('')
@@ -44,7 +43,6 @@ export function ChooseChurch({ error }: { error: Error | null }) {
   }
   return (
     <Centered title={churches.length ? 'Choose a church' : 'Welcome'}>
-      <Problem error={error} />
       {churches.length > 0 ? (
         <List
           items={churches}

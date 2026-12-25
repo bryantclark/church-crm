@@ -27,15 +27,22 @@ import {
 
 export default function PlanPage() {
   const { id } = useLocalSearchParams<{ id?: string }>()
-  const { data: outings } = useAction('listOutings')
-  const { data: outing, error } = useAction('getOuting', id ? { id } : null)
+  // The form starts from these, so an old copy would undo what someone else just changed.
+  const list = useAction('listOutings', undefined, { reload: true })
+  const chosen = useAction('getOuting', id ? { id } : null, { reload: true })
+  const [isReady, setIsReady] = useState(false)
+  const isFresh = [list, ...(id ? [chosen] : [])].every((one) => one.isFetchedAfterMount && !one.error)
+  // Once the form is open, a refresh that fails must not close it.
+  if (isFresh && !isReady) setIsReady(true)
   const { data: forms } = useAction('listForms')
   const { data: church } = useAction('getChurch')
   const { data: fields } = useAction('listFields')
-  if (!forms || !church || !fields || !outings || (id && !outing)) {
+  const outings = list.data
+  const outing = chosen.data
+  if (!isReady || !forms || !church || !fields || !outings || (id && !outing)) {
     return (
       <Screen title="Plan an outing" back>
-        <Problem error={error} />
+        <Problem error={list.error ?? chosen.error} />
       </Screen>
     )
   }

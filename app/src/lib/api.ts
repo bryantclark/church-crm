@@ -1,6 +1,6 @@
 import type { ActionName, Input, Output } from '@church-cards/server/api'
-import { MutationCache, QueryCache, QueryClient, useMutation, useQuery } from '@tanstack/react-query'
-import { Platform } from 'react-native'
+import { focusManager, MutationCache, QueryCache, QueryClient, useMutation, useQuery } from '@tanstack/react-query'
+import { AppState, Platform } from 'react-native'
 import { getSession, setSession } from './session'
 
 export type { Input, Output }
@@ -50,20 +50,37 @@ const signOutIfExpired = (error: Error) => {
   if (error instanceof ApiError && error.status === 401) setSession({ token: null })
 }
 
+/** Asking again would not help, unlike a lost signal or a server that is restarting. */
+const isRefusal = (error: Error) => error instanceof ApiError && error.status < 500
+
 export const queries = new QueryClient({
   queryCache: new QueryCache({ onError: signOutIfExpired }),
   mutationCache: new MutationCache({ onError: signOutIfExpired }),
   defaultOptions: {
-    queries: { staleTime: 15_000, retry: (count, error) => !(error instanceof ApiError) && count < 2 },
+    // Without a signal, fail and say so instead of waiting silently.
+    queries: {
+      networkMode: 'always',
+      staleTime: 15_000,
+      refetchOnReconnect: true,
+      retry: (count, error) => !isRefusal(error) && count < 2,
+      // Whatever could not load keeps trying.
+      refetchInterval: ({ state: { error } }) => (error && !isRefusal(error) ? 10_000 : false),
+    },
+    mutations: { networkMode: 'always' },
   },
 })
+// Browsers tell React Query when someone comes back to the page. Phones need this.
+if (Platform.OS !== 'web') {
+  AppState.addEventListener('change', (state) => focusManager.setFocused(state === 'active'))
+}
 
-/** Loads an action's result. Pass `null` as the input to wait. */
-export const useAction = <K extends ActionName>(name: K, input?: Input<K> | null) =>
+/** Loads an action's result. Pass `null` as the input to wait. `reload` always asks again when a page opens. */
+export const useAction = <K extends ActionName>(name: K, input?: Input<K> | null, { reload = false } = {}) =>
   useQuery<Output<K>>({
     queryKey: [name, input],
     queryFn: () => call(name, input ?? undefined),
     enabled: input !== null,
+    refetchOnMount: reload ? 'always' : true,
   })
 
 /** Runs an action that changes something, then refreshes what is on screen. */

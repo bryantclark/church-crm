@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { initials, keysOf, matches, plural, resultNames, toggle, toNumber } from '../src/lib/format.ts'
+import { initials, isoDay, keysOf, matches, plural, resultNames, toggle, toNumber } from '../src/lib/format.ts'
 import { pointOf, splitAddress } from '../src/lib/place.ts'
 
 test.each([
@@ -36,4 +36,8 @@ test('small words and lists', () => {
   expect(toggle(toggle(['a'], 'b'), 'a')).toEqual(['b'])
   expect(matches(' birch ', 'Mabel', null, '424 Birch St')).toBe(true)
   expect(keysOf(resultNames)).toContain('do_not_return')
+})
+
+test('days are saved the same way on every phone', () => {
+  expect(isoDay(new Date(2027, 4, 3, 23, 59))).toBe('2027-05-03')
 })

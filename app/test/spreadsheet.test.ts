@@ -64,3 +64,27 @@ test('writes a spreadsheet that cannot run formulas', () => {
   })
   expect(text).toContain(`"'=HYPERLINK(""x"")",member,1 Elm St,,Dayton,OH,45402,555`)
 })
+
+test.each([
+  [['First Name', 'Middle Name', 'Last Name'], ['Mabel', 'Ann', 'Stroud'], 'Mabel Stroud'],
+  [['first_name', 'last_name'], ['Mabel', 'Stroud'], 'Mabel Stroud'],
+  [['Member', 'Member Since', 'First Visit'], ['Mabel Stroud', '2010', 'May'], 'Mabel Stroud'],
+  [['Full Name', 'Last Name'], ['Mabel Stroud', 'Stroud'], 'Mabel Stroud'],
+  [['Name', 'Surname'], ['Mabel', 'Stroud'], 'Mabel Stroud'],
+  [['Full name', 'First'], ['Mabel Stroud', 'Mabel'], 'Mabel Stroud'],
+])('finds the name under %s', (columns, row, name) => {
+  expect(toPeople([row], guessTargets(columns, []), []).people).toMatchObject([{ name }])
+})
+
+test.each([
+  ['5/20', null],
+  ['May 20', null],
+  ['1998', null],
+  ['May 20, 1998', '1998-05-20'],
+  ['20 May 98', '1998-05-20'],
+  ['1998-05-20', '1998-05-20'],
+])('the birthday %s', (text, date) => {
+  const birthday = { id: 'b', name: 'Birthday', type: 'date' as const, options: [] }
+  const { people } = toPeople([['Al', text]], ['name', 'b'], [birthday])
+  expect(people[0]?.answers).toEqual(date ? { b: date } : {})
+})

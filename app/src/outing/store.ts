@@ -44,8 +44,11 @@ export { outingState, useOuting }
 const isOver = ({ endsAt }: Outing) => Date.parse(endsAt) < Date.now()
 const unsent = (visits: Visit[]) => visits.filter(({ sent }) => !sent)
 export const useUnsent = () => unsent(useOuting().visits).length
-export const visitAt = (visits: Visit[], houseId: string) =>
-  visits.find((visit) => visit.houseId === houseId && !visit.removed)
+/** The visit to a house. Yours comes first when someone else went too. */
+export function visitAt(visits: Visit[], houseId: string) {
+  const here = visits.filter((visit) => visit.houseId === houseId && !visit.removed)
+  return here.find(({ mine }) => mine) ?? here[0]
+}
 
 export type HouseState = 'barred' | 'open' | 'skip' | 'visited'
 
@@ -57,12 +60,16 @@ export function stateOf(house: House, visits: Visit[]): HouseState {
   return house.skip ? 'skip' : 'open'
 }
 
+/** The download in progress. One that has been replaced is ignored when it arrives. */
+let download: symbol | null = null
+
 /** Signing out or changing church erases the outing. A sign-in that ran out does not, so nothing is lost. */
 function eraseIfNotMine() {
   const mine = getSession()
   const { outing, outingId, email, church } = outingState()
   if (!outing && !outingId) return
-  if (mine.email !== email || (mine.church && mine.church !== church)) update(empty)
+  if (mine.email === email && (!mine.church || mine.church === church)) return
+  update(empty)
 }
 
 /** Downloads the outing, keeping any visits this phone has not sent yet. */
@@ -75,15 +82,19 @@ export async function openOuting(id: string) {
       throw new Error('Visits from your last outing are still waiting for a signal.')
     }
   }
+  const current = Symbol(id)
+  download = current
+  const { email, church } = getSession()
+  const isWanted = () => download === current && getSession().email === email && getSession().church === church
   try {
     const before = outingState().visits
     const outing = await call('getOuting', { id })
+    if (!isWanted()) return
     const { visits } = outingState()
     const waiting = isOther ? [] : unsent(visits)
     const sent = outing.visits
       .filter((visit) => !waiting.some((mine) => mine.id === visit.id))
       .map((visit) => ({ ...visit, sent: true }))
-    const { email, church } = getSession()
     update({
       outing,
       outingId: isOver(outing) && !waiting.length ? null : id,
@@ -95,8 +106,11 @@ export async function openOuting(id: string) {
       problem: null,
     })
   } catch (error) {
+    if (!isWanted()) return
     if (error instanceof ApiError || outingState().outingId !== id) throw error
     update({ offline: true })
+  } finally {
+    if (download === current) download = null
   }
 }
 
@@ -203,6 +217,7 @@ async function sendBatch(outingId: string, batch: Visit[]) {
 
 /** Erases the houses from this phone. Visits not sent yet stay until they are. */
 export async function finish() {
+  download = null
   update({ outing: null, visits: unsent(outingState().visits) })
   await send()
 }
@@ -216,7 +231,7 @@ async function refresh() {
   }
   await send()
   const now = outingState()
-  if (now.outing && !unsent(now.visits).length) await openOuting(now.outing.id).catch(() => {})
+  if (now.outing && !download && !unsent(now.visits).length) await openOuting(now.outing.id).catch(() => {})
 }
 
 onSession(eraseIfNotMine)

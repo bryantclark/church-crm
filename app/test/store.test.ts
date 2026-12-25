@@ -333,3 +333,40 @@ test('nothing is sent until the church is chosen again', async () => {
   await later()
   expect(housesKept()).toEqual(['one'])
 })
+
+test.each(['finishing', 'signing out'])('a download that arrives after %s is thrown away', async (how) => {
+  const app = await openApp()
+  await app.openOuting('walk')
+  const { promise, resolve } = Promise.withResolvers<unknown>()
+  calls.call.mockReturnValueOnce(promise)
+  const download = app.openOuting('walk')
+  if (how === 'finishing') await app.finish()
+  else app.setSession({ token: null, email: null, church: null })
+  resolve(outing())
+  await download
+  expect(app.outingState().outing).toBeNull()
+  expect(saved.get('outing') ?? '').not.toContain('Oak St')
+})
+
+test('a first download that arrives after signing out keeps nothing', async () => {
+  const app = await openApp()
+  const { promise, resolve } = Promise.withResolvers<unknown>()
+  calls.call.mockReturnValueOnce(promise)
+  const download = app.openOuting('walk')
+  app.setSession({ token: null, email: null, church: null })
+  app.setSession({ token: 'other', email: 'someone@example.com', church: 'chapel' })
+  resolve(outing())
+  await download
+  expect(app.outingState().outing).toBeNull()
+  expect(saved.get('outing') ?? '').not.toContain('Oak St')
+})
+
+test('your own visit comes before a newer one by someone else', async () => {
+  const app = await openApp()
+  await app.openOuting('walk')
+  app.mark(one)
+  const [mine] = app.outingState().visits
+  const theirs = { ...mine, id: 'theirs', mine: false } as Visit
+  expect(app.visitAt([theirs, ...app.outingState().visits], 'one')?.id).toBe(mine?.id)
+  expect(app.visitAt([theirs], 'one')?.id).toBe('theirs')
+})

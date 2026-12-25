@@ -20,15 +20,15 @@ export const builtIn = {
 type BuiltIn = keyof typeof builtIn
 
 const guesses: [BuiltIn, RegExp][] = [
-  ['first', /first|given/],
-  ['last', /last|surname|family name/],
-  ['status', /status|membership/],
+  ['first', /^(first|given) ?(name)?$/],
+  ['last', /^(last|family) ?(name)?$|^surname$/],
+  ['status', /status|^membership( type)?$/],
   ['zip', /zip|postal/],
   ['unit', /^(unit|apt|apartment|suite)/],
   ['city', /city|town/],
   ['state', /^(state|st)$/],
   ['address', /address|street/],
-  ['name', /name|member|person/],
+  ['name', /^((full|member|person|display)('?s)? ?)?name$|^(member|person)$/],
 ]
 
 export function readSheet(text: string) {
@@ -41,7 +41,7 @@ export function readSheet(text: string) {
 export function guessTargets(columns: string[], fields: FieldInfo[]) {
   const used = new Set<string>()
   return columns.map((column) => {
-    const heading = column.toLowerCase()
+    const heading = column.toLowerCase().replaceAll('_', ' ')
     const field =
       fields.find(({ name }) => name.toLowerCase() === heading) ??
       fields.find(
@@ -78,6 +78,8 @@ function toAnswer(text: string, { type, options }: FieldInfo): AnswerValue {
 }
 
 function toDate(text: string) {
+  // "5/20" and "May 20" have no year, and would come in as 2001.
+  if ((text.match(/\d+|[a-z]{3,}/gi) ?? []).length < 3) return null
   const date = new Date(/^\d{4}-\d\d-\d\d$/.test(text) ? `${text}T12:00` : text)
   if (Number.isNaN(date.getTime())) return null
   // With a short year, 12/2/38 means 1938.
@@ -114,13 +116,20 @@ function statusOf(text: string): Pick<Row, 'status'> & { isKnown: boolean } {
   return { status: status ?? 'visitor', isKnown: !!status }
 }
 
+/** Joins the parts of a name. A full name is only used when there is no first name beside the last one. */
+function nameOf(cell: (target: string) => string) {
+  const [first, last, name] = [cell('first'), cell('last'), cell('name')]
+  if (!name || (first && last)) return [first, last].filter(Boolean).join(' ')
+  return name.includes(last) ? name : `${name} ${last}`
+}
+
 /** Builds the cards to add, and says what had to be left out. */
 export function toPeople(rows: string[][], targets: (string | null)[], fields: FieldInfo[]) {
   const problems = { noName: 0, badAddress: 0, badAnswer: 0, badStatus: 0 }
   const people: Row[] = []
   for (const cells of rows) {
     const cell = (target: string) => cells[targets.indexOf(target)]?.trim() ?? ''
-    const name = cell('name') || [cell('first'), cell('last')].filter(Boolean).join(' ')
+    const name = nameOf(cell)
     if (!name) {
       problems.noName++
       continue

@@ -1,9 +1,7 @@
 import { useState } from 'react'
-import { isoDay } from '../lib/format'
+import { isoDay, two } from '../lib/format'
 import type { DateFieldProps } from './DateField'
 import { Label, inputStyle } from './inputs'
-
-const two = (n: number) => String(n).padStart(2, '0')
 
 export function DateField({ title, mode, value, onChange }: DateFieldProps) {
   // Browsers report a year after its first digit, so what is typed stays here until it makes sense.

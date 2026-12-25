@@ -135,7 +135,7 @@ export const canWalk = ({ roles }: Staff) => roles.some((role) => role !== 'atte
 /** The church in use, and what this person may open there. */
 export function useMe() {
   const { church: chosen, viewAs } = useSession()
-  const { data: churches, isPending, error } = useAction('churches')
+  const { data: churches, errorUpdateCount, failureCount } = useAction('churches')
   const church = churches?.find(({ id }) => id === chosen) ?? null
   const actual = church?.roles ?? []
   const roles = viewAs && actual.includes('pastor') ? [viewAs] : actual
@@ -143,8 +143,7 @@ export function useMe() {
   const allowed = keysOf(pages).filter((page) => has(...pages[page].for))
   return {
     churches,
-    isPending,
-    error,
+    hasFailed: errorUpdateCount + failureCount > 0,
     church,
     roles,
     has,

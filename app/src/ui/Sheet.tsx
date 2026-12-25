@@ -1,6 +1,6 @@
 import { Check, ChevronDown, X } from 'lucide-react-native'
 import { useState, type ReactNode } from 'react'
-import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native'
+import { KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { IconButton, Tap } from './buttons'
 import { Label, inputStyle } from './inputs'
@@ -25,22 +25,28 @@ export function Sheet({
   const { bottom, top } = useSafeAreaInsets()
   return (
     <Modal visible={open} transparent animationType={wide ? 'fade' : 'slide'} onRequestClose={onClose}>
-      <View
-        style={[sheet.back, { paddingTop: top + 10, paddingBottom: bottom + 10 }, wide && { justifyContent: 'center' }]}
-      >
-        <Pressable aria-label="Close" onPress={onClose} style={StyleSheet.absoluteFill} />
-        <View role="dialog" aria-label={title} style={sheet.body}>
-          <Row style={{ paddingLeft: 20, paddingRight: 10, paddingVertical: 12 }}>
-            <Grow>
-              <T as="h2">{title}</T>
-            </Grow>
-            <IconButton icon={X} label="Close" onPress={onClose} />
-          </Row>
-          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 12 }}>
-            {children}
-          </ScrollView>
+      <KeyboardAvoidingView behavior="padding" style={sheet.back}>
+        <View
+          style={[
+            sheet.room,
+            { paddingTop: top + 10, paddingBottom: bottom + 10 },
+            wide && { justifyContent: 'center' },
+          ]}
+        >
+          <Pressable aria-label="Close" onPress={onClose} style={StyleSheet.absoluteFill} />
+          <View role="dialog" aria-label={title} style={sheet.body}>
+            <Row style={{ paddingLeft: 20, paddingRight: 10, paddingVertical: 12 }}>
+              <Grow>
+                <T as="h2">{title}</T>
+              </Grow>
+              <IconButton icon={X} label="Close" onPress={onClose} />
+            </Row>
+            <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 12 }}>
+              {children}
+            </ScrollView>
+          </View>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   )
 }
@@ -116,9 +122,9 @@ export function Select<V extends Value>({
 }
 
 const sheet = StyleSheet.create({
-  back: {
+  back: { flex: 1, backgroundColor: 'rgba(15, 45, 90, .28)' },
+  room: {
     flex: 1,
-    backgroundColor: 'rgba(15, 45, 90, .28)',
     justifyContent: 'flex-end',
     alignItems: 'center',
     paddingHorizontal: 10,

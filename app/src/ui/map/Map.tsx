@@ -1,8 +1,8 @@
 import { Camera, GeoJSONSource, Layer, Map as MapLibre, type CameraRef } from '@maplibre/maplibre-react-native'
-import { useEffect, useEffectEvent, useRef } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { View } from 'react-native'
 import { keysOf } from '../../lib/format'
-import { bounds, layers, mapStyle, paddingOf, sources, unitedStates, viewOf, type MapProps } from './layers'
+import { bounds, layers, mapStyle, paddingOf, plainStyle, sources, unitedStates, viewOf, type MapProps } from './layers'
 
 type Target = { center: [number, number]; zoom: number } | { bounds: NonNullable<ReturnType<typeof bounds>> }
 
@@ -15,6 +15,7 @@ function targetOf(props: MapProps): Target {
 
 export function Map(props: MapProps) {
   const camera = useRef<CameraRef>(null)
+  const [style, setStyle] = useState<string | typeof plainStyle>(mapStyle)
   const { onDot, onTap } = props
   const padding = paddingOf(props)
   const data = sources(props)
@@ -30,7 +31,8 @@ export function Map(props: MapProps) {
   return (
     <View aria-label={props.label} style={[{ backgroundColor: '#e6eff8' }, props.style]}>
       <MapLibre
-        mapStyle={mapStyle}
+        mapStyle={style}
+        onDidFailLoadingMap={() => setStyle(plainStyle)}
         logo={false}
         style={{ flex: 1 }}
         onPress={({ nativeEvent }) => {

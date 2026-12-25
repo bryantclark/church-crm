@@ -47,7 +47,7 @@ function Church() {
     <Panel>
       <View style={{ padding: 20, gap: 14 }}>
         <T as="h2">Your church</T>
-        <Field title="Name" value={church.name} onSave={(name) => name.trim() && save.mutate({ name })} />
+        <Field title="Name" value={church.name} onSave={(name) => save.mutate({ name })} />
         <Select
           title="Time zone"
           value={church.timezone}

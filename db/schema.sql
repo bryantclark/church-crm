@@ -887,11 +887,6 @@ $$;
 
 -- Grants -----------------------------------------------------------------------------------------
 
-do $$ begin
-  if not exists (select from pg_roles where rolname = 'app') then create role app login; end if;
-  if not exists (select from pg_roles where rolname = 'ai') then create role ai login; end if;
-end $$;
-
 grant select, insert, update, delete on all tables in schema public to app;
 revoke insert, update, delete on spatial_ref_sys, address_point from app;
 revoke insert, delete on church, app_user from app;

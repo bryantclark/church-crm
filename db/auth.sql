@@ -193,4 +193,3 @@ create unique index on "oauthClientResource" ("clientId", "resourceId");
 grant select, insert, update, delete on all tables in schema auth to auth;
 grant select, insert, update on public.app_user to auth;
 create policy sign_in on public.app_user to auth using (true);
-alter role auth set search_path = auth, public;
