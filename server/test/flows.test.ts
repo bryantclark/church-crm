@@ -121,6 +121,17 @@ test('an outing: offline uploads, retries, a wrong house and do not return', asy
   expect((await pastor('getOuting', { id })).houses[1].doNotVisit).toBe(false)
 })
 
+test('real addresses fill in map points and outing areas', async () => {
+  const { pastor, outreach } = it.as
+  expect(await pastor('searchAddresses', { text: '1 point' })).toMatchObject([{ address: '1 Point St', zip: '45402' }])
+  const { id } = await pastor('savePerson', { name: 'Pam', address: at('1 Point St') })
+  const outline = [[-83.0005, 38.9], [-83.0025, 38.9], [-83.0025, 39.1], [-83.0005, 39.1]].map(([lon, lat]) => ({ lon, lat }))
+  const houses = await pastor('housesInside', { outline })
+  expect(houses.map((h: any) => h.address)).toEqual(['1 Point St', '2 Point St'])
+  expect((await pastor('getPerson', { id })).houses[0].id).toBe(houses[0].id)
+  await expect(outreach('housesInside', { outline })).rejects.toThrow('403')
+})
+
 test('import, export and the log', async () => {
   const { pastor } = it.as
   const email = (await pastor('listFields')).find((f: any) => f.name === 'Email').id
