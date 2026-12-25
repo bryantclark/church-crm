@@ -1,4 +1,7 @@
-export type Point = { lon: number; lat: number }
+import { z } from 'zod'
+
+export const point = z.object({ lon: z.number(), lat: z.number() })
+export type Point = z.infer<typeof point>
 
 const rad = Math.PI / 180
 
@@ -8,30 +11,41 @@ export function miles(a: Point, b: Point) {
   return Math.hypot(x, (b.lat - a.lat) * rad) * 3959
 }
 
-const length = (stops: Point[]) => stops.slice(1).reduce((sum, stop, i) => sum + miles(stops[i]!, stop), 0)
+/** The length of a path through these stops, in the order given. */
+const length = (stops: Point[]) => {
+  let total = 0
+  let last: Point | undefined
+  for (const stop of stops) {
+    if (last) total += miles(last, stop)
+    last = stop
+  }
+  return total
+}
 
 /** Streets are rarely straight lines, so distances shown to people are scaled up. */
 export const roadMiles = (stops: Point[]) => length(stops) * 1.3
 
 /** Nearest stop first, then untangled by reversing sections until nothing gets shorter. The first stop stays put. */
 export function shortest<T extends Point>(stops: T[]): T[] {
-  const left = [...stops]
-  const route = left.splice(0, 1)
-  while (left.length) {
-    const last = route.at(-1)!
-    const next = left.reduce((best, stop, i) => (miles(last, stop) < miles(last, left[best]!) ? i : best), 0)
-    route.push(...left.splice(next, 1))
-  }
-  for (let improved = true; improved;) {
-    improved = false
-    for (let i = 1; i < route.length - 1; i++)
-      for (let j = i + 1; j < route.length; j++) {
-        const swapped = [...route.slice(0, i), ...route.slice(i, j + 1).reverse(), ...route.slice(j + 1)]
-        if (length(swapped) < length(route) - 1e-9) {
-          route.splice(0, route.length, ...swapped)
-          improved = true
-        }
-      }
-  }
+  let route = nearestFirst(stops)
+  for (let shorter: T[] | null = route; shorter; shorter = untangle(route)) route = shorter
   return route
+}
+
+function nearestFirst<T extends Point>([start, ...rest]: T[]): T[] {
+  if (!start) return []
+  const [next] = rest.toSorted((a, b) => miles(start, a) - miles(start, b))
+  return next ? [start, ...nearestFirst([next, ...rest.filter((stop) => stop !== next)])] : [start]
+}
+
+/** The route with one section reversed, if that makes it shorter. */
+function untangle<T extends Point>(route: T[]): T[] | null {
+  const longest = length(route) - 1e-9
+  for (let from = 1; from < route.length - 1; from++) {
+    for (let to = from + 2; to <= route.length; to++) {
+      const swapped = [...route.slice(0, from), ...route.slice(from, to).toReversed(), ...route.slice(to)]
+      if (length(swapped) < longest) return swapped
+    }
+  }
+  return null
 }

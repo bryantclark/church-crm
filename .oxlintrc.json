@@ -1,0 +1,121 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "unicorn", "oxc", "import", "react", "jsx-a11y", "promise", "node", "vitest"],
+  "categories": {
+    "correctness": "error",
+    "suspicious": "error",
+    "pedantic": "error",
+    "perf": "error"
+  },
+  "options": {
+    "typeAware": true,
+    "reportUnusedDisableDirectives": "error"
+  },
+  "env": {
+    "builtin": true,
+    "node": true,
+    "browser": true
+  },
+  "ignorePatterns": ["design", "app/dist", "server/panel"],
+  "rules": {
+    "complexity": ["error", 20],
+    "curly": ["error", "multi-line", "consistent"],
+    "max-depth": ["error", 3],
+    "max-lines": [
+      "error",
+      {
+        "max": 300,
+        "skipBlankLines": true,
+        "skipComments": true
+      }
+    ],
+    "max-params": ["error", 4],
+    "no-console": [
+      "error",
+      {
+        "allow": ["error", "info"]
+      }
+    ],
+    "no-else-return": "error",
+    "no-param-reassign": "error",
+    "no-shadow": "error",
+    "no-unneeded-ternary": "error",
+    "no-useless-return": "error",
+    "object-shorthand": "error",
+    "prefer-const": "error",
+    "prefer-template": "error",
+    "eqeqeq": "error",
+    "import/no-cycle": "error",
+    "import/no-duplicates": "error",
+    "react/hook-use-state": "error",
+    "react/jsx-boolean-value": "error",
+    "react/jsx-curly-brace-presence": "error",
+    "react/jsx-fragments": "error",
+    "react/only-export-components": "off",
+    "react/self-closing-comp": "error",
+    "typescript/array-type": "error",
+    "typescript/consistent-indexed-object-style": "error",
+    "typescript/consistent-type-definitions": ["error", "type"],
+    "typescript/consistent-type-imports": "error",
+    "typescript/no-explicit-any": "error",
+    "typescript/no-non-null-assertion": "error",
+    "typescript/no-unnecessary-condition": "error",
+    "typescript/no-unsafe-type-assertion": "error",
+    "typescript/prefer-nullish-coalescing": "error",
+    "typescript/prefer-optional-chain": "error",
+    "typescript/switch-exhaustiveness-check": "error",
+    "unicorn/prefer-node-protocol": "error",
+    "unicorn/throw-new-error": "error",
+    "vitest/no-focused-tests": "error",
+    "vitest/no-disabled-tests": "error",
+    "react/react-in-jsx-scope": "off",
+    "max-lines-per-function": [
+      "error",
+      {
+        "max": 120,
+        "skipBlankLines": true,
+        "skipComments": true
+      }
+    ],
+    "typescript/no-confusing-void-expression": [
+      "error",
+      {
+        "ignoreArrowShorthand": true
+      }
+    ],
+    "typescript/strict-void-return": "off",
+    "typescript/prefer-readonly-parameter-types": "off",
+    "typescript/strict-boolean-expressions": "off",
+    "require-unicode-regexp": "off",
+    "unicorn/explicit-length-check": "off",
+    "no-await-in-loop": "off",
+    "jsx-a11y/prefer-tag-over-role": "off",
+    "jsx-a11y/no-autofocus": "off",
+    "import/max-dependencies": "off",
+    "sort-vars": "off",
+    "oxc/no-map-spread": "off",
+    "no-inline-comments": "off",
+    "no-negated-condition": "off",
+    "unicorn/no-negated-condition": "off",
+    "import/no-unassigned-import": "off",
+    "vitest/require-to-throw-message": "error",
+    "typescript/require-await": "error",
+    "require-await": "off",
+    "react/style-prop-object": "off",
+    "promise/always-return": "off",
+    "unicorn/no-array-callback-reference": "off",
+    "no-warning-comments": "error",
+    "vitest/no-conditional-in-test": "off",
+    "import/namespace": "off"
+  },
+  "overrides": [
+    {
+      "files": ["**/test/**", "e2e/**"],
+      "rules": {
+        "max-lines-per-function": "off",
+        "typescript/require-await": "off",
+        "typescript/no-unsafe-type-assertion": "off"
+      }
+    }
+  ]
+}

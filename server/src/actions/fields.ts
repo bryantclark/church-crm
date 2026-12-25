@@ -41,18 +41,17 @@ export const saveField = action(
     options: z.array(z.string().trim().min(1)).default([]),
     visibleTo: z.array(viewer),
   }),
-  async (sql, { id, appliesTo, visibleTo, ...rest }) =>
+  async (sql, { id, appliesTo, name, type, options, visibleTo }) =>
     one(
       id
         ? await sql<{ id: string }[]>`
-        update field set ${sql(rest)}, visible_to = ${visibleTo}::staff_role[] where id = ${id} returning id`
+            update field set name = ${name}, type = ${type}, options = ${options}, visible_to = ${visibleTo}::staff_role[]
+            where id = ${id} returning id`
         : await sql<{ id: string }[]>`
-        insert into field ${sql({ ...rest, appliesTo })} returning id`.then(async (rows) => {
-            await sql`update field set visible_to = ${visibleTo}::staff_role[],
-            position = (select coalesce(max(position), 0) + 1 from field where applies_to = ${appliesTo})
-            where id = ${one(rows).id}`
-            return rows
-          }),
+            insert into field (applies_to, name, type, options, visible_to, position)
+            values (${appliesTo}, ${name}, ${type}, ${options}, ${visibleTo}::staff_role[],
+              (select coalesce(max(position), 0) + 1 from field where applies_to = ${appliesTo}))
+            returning id`,
     ),
 )
 

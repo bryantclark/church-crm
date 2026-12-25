@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { action, one } from '../action.ts'
 import { syncCalendar } from '../calendar.ts'
-import { roadMiles, shortest, type Point } from '../route.ts'
+import { point, roadMiles, shortest, type Point } from '../route.ts'
 import type { Status } from './people.ts'
 
 export type Pin = Point & { personId: string; name: string | null; status: Status; houseId: string; address: string }
@@ -61,7 +61,7 @@ type Stop = Point & { id: string; name: string | null; address: string }
 
 /** The shortest order to visit these people. Anyone without a usable address comes back in `missing`. */
 export const planRoute = action(
-  z.object({ personIds: z.array(z.uuid()).max(60), start: z.object({ lon: z.number(), lat: z.number() }).optional() }),
+  z.object({ personIds: z.array(z.uuid()).max(60), start: point.optional() }),
   async (sql, { personIds: ids, start }) => {
     const personIds = [...new Set(ids)]
     const stops = await sql<Stop[]>`
@@ -72,7 +72,7 @@ export const planRoute = action(
     const from = start ? [start] : []
     const ordered = shortest<Point | Stop>([...from, ...listed])
     return {
-      stops: ordered.slice(from.length) as Stop[],
+      stops: ordered.filter((stop) => 'id' in stop),
       miles: roadMiles(ordered),
       milesSaved: roadMiles([...from, ...listed]) - roadMiles(ordered),
       missing: await sql<{ id: string; name: string | null }[]>`

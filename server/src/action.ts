@@ -14,6 +14,9 @@ export const action = <I extends z.ZodType, O>(
   after?: Action['after'],
 ): Action<I, O> => ({ input, run, after })
 
+export const isAction = (value: unknown): value is Action =>
+  typeof value === 'object' && value !== null && 'run' in value && 'input' in value
+
 /** Row-level security turns a refused change into "no rows", so an empty result means it was not allowed. */
 export function one<T>(rows: readonly T[]): T {
   if (!rows[0]) throw new Refused()
