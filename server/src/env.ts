@@ -11,6 +11,8 @@ export const env = z
       .string()
       .min(32)
       .default(process.env.NODE_ENV === 'production' ? '' : 'development-only-secret-0123456789'),
+    /** `one` lets nobody add another church after the first. */
+    CHURCHES: z.enum(['one', 'many']).default('many'),
     /** One database, three logins, each with only the access it needs. */
     DATABASE_APP: postgresUrl.default('postgres://app:app@localhost/church_cards'),
     DATABASE_AI: postgresUrl.default('postgres://ai:ai@localhost/church_cards'),

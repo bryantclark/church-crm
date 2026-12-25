@@ -1,6 +1,6 @@
 # Hosting
 
-Everything runs on one small Linux server with [Docker](https://docs.docker.com/engine/install/). One server can hold many churches. Each church sees only its own data.
+Everything runs on one small Linux server with [Docker](https://docs.docker.com/engine/install/). A server takes one church. To let anyone who signs in add another, put `CHURCHES=many` in `.env`. Each church sees only its own data.
 
 ## What you need
 
@@ -39,20 +39,20 @@ docker compose stop app
 docker compose exec db dropdb -U postgres --force church_cards
 docker compose exec db createdb -U postgres church_cards
 docker compose exec -T db pg_restore -U postgres -d church_cards < backups/2027-01-31.dump
-docker compose start app
+docker compose up -d
 ```
 
 On a new server, run `docker compose up -d` there first with your old `.env`, then do the same.
 
 ## Updating
 
-Save a backup first by running `docker compose restart backup`. Then:
-
 ```sh
 git pull
 docker compose pull app || docker compose build app
 docker compose up -d
 ```
+
+If the database has to change, a copy is saved to `backups/` first. The app starts once the change is done.
 
 ## Google Calendar
 

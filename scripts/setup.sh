@@ -17,6 +17,8 @@ POSTGRES_PASSWORD=$(random)
 APP_PASSWORD=$(random)
 AI_PASSWORD=$(random)
 AUTH_PASSWORD=$(random)
+# Change to many if other churches may use this server too.
+CHURCHES=one
 # Optional, for adding visits straight to Google Calendar. See docs/hosting.md.
 GOOGLE_CLIENT_ID=
 GOOGLE_CLIENT_SECRET=
