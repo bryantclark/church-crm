@@ -68,6 +68,7 @@ export const getHouse = action(z.object({ id: z.uuid() }), async (sql, { id }) =
         from visit v left join outing o on o.id = v.outing_id where v.house_id = h.id), '[]') as visits
     from house h where h.id = ${id}`,
   )
+  await sql`insert into access_log (action) values ('open_house')`
   return { ...house, answers: await answers(sql, 'house', id) }
 })
 

@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { action, one } from '../action.ts'
+import { syncCalendar } from '../calendar.ts'
 import { env } from '../env.ts'
 
 export const role = z.enum(['pastor', 'admin', 'visitation', 'attendance', 'outreach'])
@@ -75,15 +76,16 @@ export const allowAssistants = action(z.object({ allow: z.boolean() }), async (s
 export const listStaff = action(
   z.void(),
   (sql) => sql<{ id: string; name: string; email: string; roles: Role[] }[]>`
-  select u.id, u.name, u.email, array_agg(m.role order by m.role)::text[] as roles
-  from membership m join app_user u on u.id = m.user_id
-  group by u.id order by min(m.role), u.name`,
+  select u.id, s.name, u.email, array_agg(m.role order by m.role)::text[] as roles
+  from membership m join app_user u on u.id = m.user_id join staff s using (user_id)
+  group by u.id, s.name order by min(m.role), s.name`,
 )
 
 export const setStaff = action(
   z.object({ email: z.email().toLowerCase(), name: z.string().trim().min(1), roles: z.array(role) }),
   async (sql, { email, name, roles }) =>
     one(await sql<{ id: string }[]>`select set_staff(${email}, ${name}, ${roles}::staff_role[]) as id`),
+  ({ church }, { id }) => syncCalendar({ user: id, church }),
 )
 
 export const listLog = action(
@@ -98,6 +100,6 @@ export const listLog = action(
     }[]
   >`
   select l.id, u.name as "user", l.action, p.name as person, l.at
-  from access_log l left join app_user u on u.id = l.user_id left join person p on p.id = l.person_id
+  from access_log l left join staff u using (user_id) left join person p on p.id = l.person_id
   order by l.id desc limit 200`,
 )

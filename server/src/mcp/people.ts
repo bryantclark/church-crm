@@ -42,7 +42,7 @@ function registerPatterns({ server, query }: Context) {
     join habit r on r.name = recent join habit b on b.name = before
     where (${minWeeksAway} = 0 or weeks_away >= ${minWeeksAway}) and (${!slippingOnly} or r.rank < b.rank)
       and (${includeHandled} or not handled)
-    order by b.rank - r.rank desc, weeks_away desc nulls last limit ${limit}`,
+    order by b.rank - r.rank desc, weeks_away desc nulls last, ticket limit ${limit}`,
         ),
       ),
   )

@@ -3,8 +3,10 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "pretest": "cd .. && npm run build -w app",
     "test": "vitest run",
     "check": "tsc --noEmit",
+    "predemo": "cd .. && npm run build -w app",
     "demo": "node demo.ts"
   },
   "devDependencies": {

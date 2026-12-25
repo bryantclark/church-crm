@@ -20,7 +20,7 @@ export function useDock() {
   return useWide() || !token || allowed.length < 2 ? bottom + 16 : bottom + 100
 }
 
-const BackButton = ({ title = 'Back' }: { title?: string }) => (
+const BackButton = () => (
   <Tap onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} style={{ alignSelf: 'flex-start' }}>
     <Glass
       style={{
@@ -35,7 +35,7 @@ const BackButton = ({ title = 'Back' }: { title?: string }) => (
     >
       <ChevronLeft size={20} color={color.deep} />
       <T weight={600} size={15} tone={color.deep}>
-        {title}
+        Back
       </T>
     </Glass>
   </Tap>
@@ -81,13 +81,12 @@ export function Header({ title, back, action }: { title?: string; back?: boolean
 type ScreenProps = {
   title?: string
   back?: boolean
-  action?: ReactNode
   footer?: ReactNode
   children: ReactNode
   width?: number
 }
 
-export function Screen({ title, back, action, footer, children, width = 1100 }: ScreenProps) {
+export function Screen({ title, back, footer, children, width = 1100 }: ScreenProps) {
   const wide = useWide()
   const dock = useDock()
   return (
@@ -97,7 +96,7 @@ export function Screen({ title, back, action, footer, children, width = 1100 }: 
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{ paddingBottom: dock + (footer ? 84 : 16) }}
         >
-          <Header title={title} back={back} action={action} />
+          <Header title={title} back={back} />
           <View style={{ paddingHorizontal: wide ? 24 : 16, gap: 14, maxWidth: width + 48 }}>{children}</View>
         </ScrollView>
         {footer && (

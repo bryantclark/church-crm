@@ -7,6 +7,7 @@ COPY e2e/package.json e2e/
 RUN npm ci
 COPY app app
 ENV EXPO_NO_TELEMETRY=1
+ARG EXPO_PUBLIC_MAP_STYLE
 RUN npm run build -w app
 
 FROM node:22-slim

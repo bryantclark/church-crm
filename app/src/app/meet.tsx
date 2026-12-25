@@ -18,7 +18,6 @@ export default function Meet() {
   return (
     <MapStage
       title="Meeting place"
-      back
       map={{
         label: 'Homes joined to the closest meeting place',
         spokes: best && homes.map((home) => [home, best]),

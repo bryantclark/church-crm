@@ -1,14 +1,13 @@
 import { Check } from 'lucide-react-native'
 import { type ReactNode } from 'react'
-import { type StyleProp, type ViewStyle } from 'react-native'
 import { Sun } from './badges'
 import { Row, Grow } from './layout'
 import { T } from './text'
 import { color } from './theme'
 
 /** A line marked with the yellow dot that means "look at this". */
-export const Notice = ({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) => (
-  <Row role="status" style={style}>
+export const Notice = ({ children }: { children: ReactNode }) => (
+  <Row role="status">
     <Sun />
     <Grow>{typeof children === 'string' ? <T>{children}</T> : children}</Grow>
   </Row>

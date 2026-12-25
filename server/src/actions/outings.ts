@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { action, one, moment } from '../action.ts'
+import { action, one, moment, Refused } from '../action.ts'
 import { point, type Point } from '../route.ts'
 import { answers, answersInput, saveAnswers, type AnswerValue } from './answers.ts'
 import type { Field } from './fields.ts'
@@ -21,7 +21,7 @@ export const listOutings = action(
   (sql) => sql<Outing[]>`
   select o.id, o.name, o.starts_at, o.ends_at, o.form_id,
     coalesce((select json_agg(json_build_object('id', v.user_id, 'name', u.name) order by u.name)
-      from outing_volunteer v left join app_user u on u.id = v.user_id where v.outing_id = o.id), '[]') as volunteers,
+      from outing_volunteer v left join staff u using (user_id) where v.outing_id = o.id), '[]') as volunteers,
     (select count(*)::int from outing_house h where h.outing_id = o.id) as houses,
     (select count(distinct house_id)::int from visit v where v.outing_id = o.id) as visited
   from outing o order by o.starts_at desc`,
@@ -45,6 +45,9 @@ export const saveForm = action(
     await sql`delete from form_field where form_id = ${form.id}`
     const questions = fieldIds.map((fieldId, position) => ({ formId: form.id, fieldId, position }))
     if (questions.length) await sql`insert into form_field ${sql(questions)}`
+    const [hidden] = await sql<{ name: string }[]>`
+      select name from field where id = any (${fieldIds}::uuid[]) and 'outreach' <> all (visible_to)`
+    if (hidden) throw new Refused(`Outreach can't see "${hidden.name}". Change who sees that field first.`)
     return form
   },
 )
@@ -70,7 +73,7 @@ export const getOuting = action(z.object({ id: z.uuid() }), async (sql, { id }, 
       select house_id as id, address, unit, lon, lat, do_not_visit, skip, visited from outing_map(${id})`,
     questions: await sql<Pick<Field, 'id' | 'name' | 'type' | 'options'>[]>`
       select f.id, f.name, f.type::text, f.options from form_field x join field f on f.id = x.field_id
-      where x.form_id = ${outing.formId} and not f.archived order by x.position`,
+      where x.form_id = ${outing.formId} and not f.archived and 'outreach' = any (f.visible_to) order by x.position`,
     defaults: await answers(sql, 'outing', id),
     visits: await sql<UploadedVisit[]>`
       select v.id, v.house_id, v.visited_at, v.result, v.user_id = ${who.user} as mine,
@@ -119,6 +122,7 @@ export const saveOuting = action(
 )
 
 export const deleteOuting = action(z.object({ id: z.uuid() }), async (sql, { id }) => {
+  await sql`delete from visit where outing_id = ${id}`
   one(await sql`delete from outing where id = ${id} returning id`)
 })
 
@@ -157,7 +161,8 @@ export const uploadVisits = action(
       .max(500),
   }),
   async (sql, { outingId, visits }) => {
-    for (const visit of visits) {
+    // Everyone goes in the same order, so two uploads never wait for each other.
+    for (const visit of visits.toSorted((a, b) => a.houseId.localeCompare(b.houseId))) {
       await sql`select upload_visit(${visit.id}, ${outingId}, ${visit.houseId}, ${visit.visitedAt}, ${visit.result}, ${sql.json(visit.answers)})`
     }
   },

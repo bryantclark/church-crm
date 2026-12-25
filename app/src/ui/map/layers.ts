@@ -104,7 +104,7 @@ export const layers = [
     type: 'line',
     source: 'path',
     layout: { 'line-cap': 'round', 'line-join': 'round' },
-    paint: { 'line-color': '#2f70d6', 'line-width': 4.5 },
+    paint: { 'line-color': color.mark, 'line-width': 4.5 },
   },
   {
     id: 'dot-ring',
@@ -142,7 +142,7 @@ export const layers = [
     id: 'me-halo',
     type: 'circle',
     source: 'me',
-    paint: { 'circle-radius': 18, 'circle-color': '#2f70d6', 'circle-opacity': 0.2 },
+    paint: { 'circle-radius': 18, 'circle-color': color.mark, 'circle-opacity': 0.2 },
   },
   {
     id: 'me',
@@ -150,7 +150,7 @@ export const layers = [
     source: 'me',
     paint: {
       'circle-radius': 8,
-      'circle-color': '#2f70d6',
+      'circle-color': color.mark,
       'circle-stroke-color': '#ffffff',
       'circle-stroke-width': 3,
     },

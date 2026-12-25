@@ -42,7 +42,7 @@ Postgres row-level security applies the rules, so a bug in a screen or an API ro
 The database cannot handle these, so the app must:
 
 - **Verify the login** before setting the user and church for a request. Everything else depends on this. People sign in with an emailed code. Each request then carries a token in a header, and the API ignores cookies, so another website cannot act for someone.
-- **Log card views and exports** to `access_log`. The database logs assistant use itself, but not ordinary reads.
+- **Log opened cards and houses, imports and exports** to `access_log`. The database logs assistant use itself, but not ordinary reads.
 - **Erase outing data from the phone** when the outing ends. The server cannot reach a phone that is offline.
 - **Track GPS only during an outing,** and send the houses visited, never the trail. There is no table for a trail.
 
@@ -62,15 +62,15 @@ The database cannot handle these, so the app must:
 
 ## API and MCP
 
-People use the app through its screens or through an assistant such as Claude. Both use the same set of actions, so there is one place to add a feature and one place to check who can use it.
+People use the app through its screens or through an assistant such as Claude. They share one database, which decides who can do what, but not one set of functions.
 
 ```
-screens   -> API  \
-                    actions -> Postgres
-assistant -> MCP  /
+screens   -> API: actions -> `app` login \
+                                           Postgres
+assistant -> MCP: tools   -> `ai` login  /
 ```
 
-Each action is defined once in TypeScript: its name, its input, and a function that runs it. The API exposes every action. MCP exposes only those that also say what an assistant may see, so a new action is private until someone decides otherwise.
+Each action is defined once in TypeScript: its name, its input, and a function that runs it. The API exposes every action. Assistants get separate tools, so a new action is private until someone writes a tool for it.
 
 ### Tickets instead of names
 

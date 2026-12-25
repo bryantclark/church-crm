@@ -15,7 +15,7 @@ export const Panel = ({ pad, style, ...props }: ViewProps & { pad?: boolean }) =
   <View {...props} style={[styles.panel, pad && { padding: 20, gap: 14 }, style]} />
 )
 
-export const Bar = ({ share, tone = '#2f70d6' }: { share: number; tone?: string }) => (
+export const Bar = ({ share, tone = color.mark }: { share: number; tone?: string }) => (
   <View aria-hidden style={styles.bar}>
     <View style={{ height: 8, borderRadius: 4, width: `${share * 100}%`, backgroundColor: tone }} />
   </View>

@@ -10,6 +10,7 @@ import { viewAs } from '../ui/Account'
 const roles = keysOf(roleNames)
 const did: Record<string, string> = {
   open: 'opened a card',
+  open_house: 'opened a house',
   export: 'exported everything',
   import: 'imported a spreadsheet',
   delete: 'deleted a card',

@@ -107,7 +107,9 @@ export default function Fields() {
         {form && (
           <EditForm
             start={form}
-            questions={fields.filter(({ appliesTo }) => appliesTo === 'visit')}
+            questions={fields.filter(
+              ({ appliesTo, visibleTo }) => appliesTo === 'visit' && visibleTo.includes('outreach'),
+            )}
             onDone={closeForm}
           />
         )}

@@ -83,8 +83,8 @@ export function Shell({ children }: { children: ReactNode }) {
                 onPress={() => go(path)}
                 style={[shell.tab, on && { backgroundColor: 'rgba(31, 98, 201, .12)' }]}
               >
-                <Icon size={23} strokeWidth={1.8} color={on ? color.blue : '#3a4f6b'} />
-                <T weight={600} size={11.5} numberOfLines={1} tone={on ? color.blue : '#3a4f6b'}>
+                <Icon size={23} strokeWidth={1.8} color={on ? color.blue : color.icon} />
+                <T weight={600} size={11.5} numberOfLines={1} tone={on ? color.blue : color.icon}>
                   {title}
                 </T>
               </Tap>
@@ -103,8 +103,8 @@ const SideLink = ({ page: { path, title, icon: Icon }, on }: { page: Page; on: b
     onPress={() => go(path)}
     style={[shell.side, on && { backgroundColor: 'rgba(31, 98, 201, .12)' }]}
   >
-    <Icon size={20} strokeWidth={1.8} color={on ? color.blue : '#3a4f6b'} />
-    <T weight={500} tone={on ? color.blue : '#3a4f6b'}>
+    <Icon size={20} strokeWidth={1.8} color={on ? color.blue : color.icon} />
+    <T weight={500} tone={on ? color.blue : color.icon}>
       {title}
     </T>
   </Tap>

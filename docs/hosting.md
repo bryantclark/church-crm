@@ -82,4 +82,4 @@ Leave out `EXPO_PUBLIC_SERVER` to have the app ask for the address.
 
 ## Maps
 
-Street maps come from [OpenFreeMap](https://openfreemap.org), which is free and needs no account. To use another, set `EXPO_PUBLIC_MAP_STYLE` when building the app.
+Street maps come from [OpenFreeMap](https://openfreemap.org), which is free and needs no account. To use another, put the address of its style in `.env` as `EXPO_PUBLIC_MAP_STYLE`, then run `docker compose build app` instead of `pull`. Set it for the phone app's build too.

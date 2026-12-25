@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { isoDay } from '../lib/format'
 import type { DateFieldProps } from './DateField'
 import { Label, inputStyle } from './inputs'
 
@@ -7,10 +8,7 @@ const two = (n: number) => String(n).padStart(2, '0')
 export function DateField({ title, mode, value, onChange }: DateFieldProps) {
   // Browsers report a year after its first digit, so what is typed stays here until it makes sense.
   const [draft, setDraft] = useState<string>()
-  const text =
-    mode === 'date'
-      ? `${value.getFullYear()}-${two(value.getMonth() + 1)}-${two(value.getDate())}`
-      : `${two(value.getHours())}:${two(value.getMinutes())}`
+  const text = mode === 'date' ? isoDay(value) : `${two(value.getHours())}:${two(value.getMinutes())}`
   const change = (entered: string) => {
     setDraft(entered)
     const next = new Date(value)

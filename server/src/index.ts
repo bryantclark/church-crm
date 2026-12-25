@@ -8,7 +8,7 @@ import { z } from 'zod'
 import { isAction, Refused, type Action } from './action.ts'
 import * as actions from './actions/index.ts'
 import { auth } from './auth.ts'
-import { feed, finishGoogle } from './calendar.ts'
+import { backToApp, feed } from './calendar.ts'
 import { appDb, as } from './db.ts'
 import { env } from './env.ts'
 import { handleMcp } from './mcp/index.ts'
@@ -51,7 +51,7 @@ app.post('/api/:action', async (c) => {
   }
   const body = await c.req.text()
   const result = await as(who, (sql) => run(sql, input.parse(body ? JSON.parse(body) : undefined), who))
-  after?.(who).catch(logAs(name))
+  after?.(who, result).catch(logAs(name))
   return c.json(result ?? null)
 })
 
@@ -82,9 +82,10 @@ const script = (path: string) => async () =>
 app.get('/panel/panel.js', script(import.meta.resolve('../panel/panel.js')))
 app.get('/panel/app-with-deps.js', script(import.meta.resolve('@modelcontextprotocol/ext-apps/app-with-deps')))
 
-app.get('/calendar/google', async (c) => {
-  await finishGoogle(c.req.query('code') ?? '', c.req.query('state') ?? '')
-  return c.redirect('/settings')
+app.get('/calendar/google', (c) => {
+  const { code, state = '' } = c.req.query()
+  // Without a code, they chose not to connect it.
+  return c.redirect(code ? backToApp(code, state) : '/settings')
 })
 app.get('/calendar/:file{[0-9a-f-]{36}\\.ics}', async (c) =>
   c.body(await feed(c.req.param('file').slice(0, 36)), 200, { 'Content-Type': 'text/calendar; charset=utf-8' }),

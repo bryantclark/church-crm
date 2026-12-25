@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { action, one } from '../action.ts'
+import { syncCalendars } from '../calendar.ts'
 import type { Sql } from '../db.ts'
 import { answers, answersInput, saveAnswers, type Answer } from './answers.ts'
 import { addressInput, addressLine, saveHouse } from './houses.ts'
@@ -60,9 +61,9 @@ export const getPerson = action(z.object({ id: z.uuid() }), async (sql, { id }) 
         from residence r join house h on h.id = r.house_id where r.person_id = p.id), '[]') as houses,
       coalesce((select json_agg(json_build_object('id', n.id, 'body', n.body, 'author', u.name, 'createdAt', n.created_at)
           order by n.created_at desc)
-        from note n left join app_user u on u.id = n.author_id where n.person_id = p.id), '[]') as notes,
+        from note n left join staff u on u.user_id = n.author_id where n.person_id = p.id), '[]') as notes,
       coalesce((select json_agg(json_build_object('id', a.id, 'userId', a.user_id, 'name', u.name, 'startsAt', a.starts_at))
-        from assignment a join app_user u on u.id = a.user_id
+        from assignment a join staff u using (user_id)
         where a.person_id = p.id and a.completed_at is null), '[]') as assignments
     from person p where p.id = ${id}`,
   )
@@ -101,6 +102,8 @@ const addPerson = async (sql: Sql, row: object) =>
   one(await sql<{ id: string }[]>`insert into person ${sql({ status: 'visitor', ...row })} returning id`).id
 
 async function moveTo(sql: Sql, person: string, address: z.infer<typeof addressInput> | null) {
+  // Two moves at once take turns, so a hidden address stays hidden.
+  await sql`select from person where id = ${person} for no key update`
   const house = address && (await saveHouse(sql, address))
   const left = await sql<{ hidden: boolean }[]>`
     delete from residence where person_id = ${person} and house_id is distinct from ${house} returning hidden`
@@ -111,10 +114,18 @@ async function moveTo(sql: Sql, person: string, address: z.infer<typeof addressI
   }
 }
 
-export const deletePerson = action(z.object({ id: z.uuid() }), async (sql, { id }) => {
-  one(await sql`delete from person where id = ${id} returning id`)
-  await sql`insert into access_log (action) values ('delete')`
-})
+export const deletePerson = action(
+  z.object({ id: z.uuid() }),
+  async (sql, { id }) => {
+    const visits = await sql<
+      { userId: string }[]
+    >`select user_id from assignment where person_id = ${id} and completed_at is null`
+    one(await sql`delete from person where id = ${id} returning id`)
+    await sql`insert into access_log (action) values ('delete')`
+    return visits
+  },
+  syncCalendars,
+)
 
 export const addNote = action(z.object({ personId: z.uuid(), body: z.string().trim().min(1) }), async (sql, note) => {
   await sql`insert into note ${sql(note)}`
@@ -133,13 +144,13 @@ export const listAbsent = action(
   z.void(),
   (sql) => sql<Absentee[]>`
   select p.id, p.name, extract(day from now() - v.last_attended)::int / 7 as weeks_away,
-    (select count(distinct date_trunc('week', g.starts_at))::int from attendance a join gathering g on g.id = a.gathering_id
+    (select count(distinct date_trunc('week', g.starts_at at time zone c.timezone))::int from attendance a join gathering g on g.id = a.gathering_id
      where a.person_id = p.id and g.starts_at > v.last_attended - interval '13 weeks') as weeks_present,
     (select v.value #>> '{}' from field_value v join field f on f.id = v.field_id
      where v.person_id = p.id and f.type = 'phone' and not f.archived order by f.position limit 1) as phone,
-    coalesce((select json_agg(json_build_object('id', u.id, 'name', u.name)) from assignment a join app_user u on u.id = a.user_id
+    coalesce((select json_agg(json_build_object('id', user_id, 'name', u.name)) from assignment a join staff u using (user_id)
      where a.person_id = p.id and a.completed_at is null), '[]') as visitors
-  from absentee v join person p on p.id = v.person_id
+  from absentee v join person p on p.id = v.person_id join church c on c.id = p.church_id
   order by v.last_attended desc`,
 )
 

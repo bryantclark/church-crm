@@ -15,7 +15,7 @@ import { useWalk } from './useWalk'
 
 const looks: Record<HouseState, { fill: string; fg: string; line: string }> = {
   barred: { fill: '#5b6c82', fg: '#ffffff', line: '#5b6c82' },
-  visited: { fill: '#2f70d6', fg: '#ffffff', line: '#2f70d6' },
+  visited: { fill: color.mark, fg: '#ffffff', line: color.mark },
   skip: { fill: '#ccdaea', fg: '#40546d', line: '#ccdaea' },
   open: { fill: '#ffffff', fg: color.ink, line: '#8fb0d8' },
 }

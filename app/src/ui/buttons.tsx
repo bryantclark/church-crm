@@ -59,17 +59,15 @@ export const IconButton = ({
   icon: Icon,
   label,
   tone = color.ink,
-  size = 20,
   style,
   ...props
 }: TapProps & {
   icon: LucideIcon
   label: string
   tone?: string
-  size?: number
 }) => (
   <Tap {...props} aria-label={label} style={[styles.round, style]}>
-    <Icon size={size} color={tone} />
+    <Icon size={20} color={tone} />
   </Tap>
 )
 
@@ -155,7 +153,7 @@ export const Toggle = ({
       <T weight={600}>{title}</T>
       {about && <T as="small">{about}</T>}
     </Grow>
-    <View style={[styles.track, { backgroundColor: on ? '#2f70d6' : '#b9c8d9' }]}>
+    <View style={[styles.track, { backgroundColor: on ? color.mark : '#b9c8d9' }]}>
       <View style={[styles.knob, on && { transform: [{ translateX: 20 }] }]} />
     </View>
   </Tap>
@@ -174,7 +172,7 @@ const styles = StyleSheet.create({
   },
   main: {
     backgroundColor: color.blue,
-    ...gradient('linear-gradient(180deg, #2f70d6, #1f5fc4)'),
+    ...gradient(`linear-gradient(180deg, ${color.mark}, #1f5fc4)`),
     boxShadow: 'inset 0 1px 1px rgba(255, 255, 255, .5), 0 6px 18px rgba(31, 98, 201, .28)',
   },
   round: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },

@@ -42,8 +42,23 @@ beforeAll(async () => {
   ).id
 })
 
+const emptyOuting = () => ({
+  name: 'X',
+  startsAt: soon(1),
+  endsAt: soon(2),
+  formId: null,
+  volunteerIds: [],
+  houseIds: [],
+})
+/** Someone new, whom the visitation worker is asked to visit. */
+async function newVisit() {
+  const { id: personId } = await it.as.pastor('savePerson', { name: 'Vera' })
+  await it.as.pastor('assignVisit', { personId, userId: it.ids.visitation })
+  return { id: find(await it.as.pastor('listVisits'), (visit) => visit.personId === personId).id }
+}
+
 type Rule<K extends ActionName> = {
-  input?: () => Input<K>
+  input?: () => Input<K> | Promise<Input<K>>
   allowed?: Role[]
   sees?: Partial<Record<Role, unknown>>
 }
@@ -63,11 +78,9 @@ const rules: { [K in ActionName]: Rule<K> } = {
     input: () => ({ appliesTo: 'person', name: randomUUID(), type: 'text', visibleTo: ['pastor', 'admin'] }),
     allowed: ['pastor', 'admin'],
   },
-  archiveField: { input: () => ({ id: randomUUID() }), allowed: [] },
   listPeople: { sees: { pastor: 1, admin: 1, visitation: 1, attendance: 0, outreach: 0 } },
   getPerson: { input: () => ({ id: person }), allowed: ['pastor', 'admin', 'visitation'] },
   savePerson: { input: () => ({ id: person, status: 'member' }), allowed: ['pastor', 'admin'] },
-  deletePerson: { input: () => ({ id: randomUUID() }), allowed: [] },
   addNote: { input: () => ({ personId: person, body: 'Hello' }), allowed: ['pastor', 'visitation'] },
   listAbsent: { sees: {} },
   snoozeAbsence: { input: () => ({ personId: person, weeks: 1 }), allowed: ['pastor', 'admin'] },
@@ -76,7 +89,6 @@ const rules: { [K in ActionName]: Rule<K> } = {
   searchAddresses: { input: () => ({ text: '12 O' }) },
   listGatherings: { sees: { pastor: 1, admin: 1, attendance: 1 } },
   saveGathering: { input: () => ({ id: gathering, name: 'Sunday', startsAt: soon(0) }), allowed: ['pastor', 'admin'] },
-  deleteGathering: { input: () => ({ id: randomUUID() }), allowed: [] },
   getRoster: { input: () => ({ gatheringId: gathering }), sees: { pastor: 1, admin: 1, attendance: 1 } },
   markAttendance: {
     input: () => ({ gatheringId: gathering, personId: person, present: true }),
@@ -88,12 +100,10 @@ const rules: { [K in ActionName]: Rule<K> } = {
     input: () => ({ personId: person, userId: it.ids.visitation, startsAt: soon(24) }),
     allowed: ['pastor', 'admin'],
   },
-  cancelVisit: { input: () => ({ id: randomUUID() }), allowed: [] },
   listOutings: { sees: { pastor: 1, admin: 1, outreach: 1 } },
   listForms: { sees: { pastor: 1, admin: 1, outreach: 1 } },
   saveForm: { input: () => ({ name: 'Survey 2', fieldIds: [] }), allowed: ['pastor', 'admin'] },
   getOuting: { input: () => ({ id: outing }), allowed: ['pastor', 'admin', 'outreach'] },
-  deleteOuting: { input: () => ({ id: randomUUID() }), allowed: [] },
   housesInside: {
     input: () => ({
       outline: [
@@ -123,12 +133,13 @@ const rules: { [K in ActionName]: Rule<K> } = {
   listLog: { sees: { pastor: expect.any(Number) } },
   canCreateChurch: {},
   createChurch: { input: () => ({ name: 'Another', pastor: 'Someone' }) },
+  // These leave something behind, so they come after the counts above.
   addVisitor: {
     input: () => ({ gatheringId: gathering, personId: randomUUID(), name: 'New' }),
     allowed: ['pastor', 'admin', 'attendance'],
   },
   saveOuting: {
-    input: () => ({ name: 'X', startsAt: soon(1), endsAt: soon(2), formId: null, volunteerIds: [], houseIds: [] }),
+    input: emptyOuting,
     allowed: ['pastor', 'admin'],
   },
   planRoute: { input: () => ({ personIds: [person] }) },
@@ -139,13 +150,31 @@ const rules: { [K in ActionName]: Rule<K> } = {
   completeVisit: { input: () => ({ id: randomUUID() }) },
   removeVisit: { input: () => ({ id: randomUUID() }) },
   settleSuggestions: { input: () => ({ ids: [randomUUID()] }) },
+  connectGoogle: { input: () => ({ code: 'x', state: 'x.x' }), allowed: [] },
   resetCalendar: {},
+  archiveField: {
+    input: () =>
+      it.as.pastor('saveField', {
+        appliesTo: 'house',
+        name: randomUUID(),
+        type: 'text',
+        visibleTo: ['pastor', 'admin'],
+      }),
+    allowed: ['pastor', 'admin'],
+  },
+  deletePerson: { input: () => it.as.pastor('savePerson', { name: 'Gone' }), allowed: ['pastor', 'admin'] },
+  deleteGathering: {
+    input: () => it.as.pastor('saveGathering', { name: randomUUID(), startsAt: soon(0) }),
+    allowed: ['pastor', 'admin'],
+  },
+  cancelVisit: { input: newVisit, allowed: ['pastor', 'admin'] },
+  deleteOuting: { input: () => it.as.pastor('saveOuting', emptyOuting()), allowed: ['pastor', 'admin'] },
 }
 
 test.each(Object.entries(rules))('%s', async (name, { input, allowed = roles, sees }) => {
   const outcome = async (role: Role) => {
     try {
-      const result = await it.as[role](name as ActionName, input?.())
+      const result = await it.as[role](name as ActionName, await input?.())
       return sees && Array.isArray(result) ? result.length : 'allowed'
     } catch (error) {
       if (String(error).includes('403')) return 'refused'
