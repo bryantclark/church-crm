@@ -1,0 +1,137 @@
+# Database and permissions design
+
+Draft for review. The schema is [`db/schema.sql`](../db/schema.sql) and the permission tests are [`db/test.sql`](../db/test.sql).
+
+## How it fits together
+
+- **House** and **Person** are separate cards. `residence` links them, so a house can hold several people and keeps its history when someone moves.
+- **Fields** are how cards are customized. Phone, email and birthday are ordinary fields added when a church signs up, so a church can rename, hide or archive any of them. Only name, status and address are built in.
+- **Gatherings** record attendance. Gatherings with the same name form a series, which is how the list knows who the regulars are.
+- **Outings** cover door-to-door work: a list of houses, volunteers, an optional survey and default answers. Setting "Handed out: this book" once on the outing applies it to every house visited.
+- **Visits** are created by the phone. An empty result means the house was marked automatically and nobody tapped anything.
+- **Assignments** give a visitation worker access to one person until the visit is completed.
+
+## Who can do what
+
+One user can hold several roles. Removing a role takes effect on the next request.
+
+| | Pastor | Admin | Visitation | Attendance | Outreach |
+|---|---|---|---|---|---|
+| People | All | All | Assigned only | Names, on the attendance list | None |
+| Custom fields | All | Unless pastor-only | If the field allows it | None | Houses and visits only, if the field allows it |
+| Addresses | All | All | Assigned, unless hidden | None | Houses on the current outing |
+| Pastoral notes | Read and write | None | Can add, cannot read | None | None |
+| Attendance | All | All | None | Within a day of the gathering | None |
+| Change someone's status | Yes | Yes | No | No | No |
+| Give out roles | Yes | No | No | No | No |
+| View the access log | Yes | No | No | No | No |
+
+Rules worth knowing:
+
+- **Two roles never combine to reveal more.** Someone who does both attendance and visitation still sees phone numbers only for people assigned to them.
+- **Hidden addresses** are visible to the pastor and admins on the card, but never on a map, route or meeting-place search.
+- **"Skip, already connected"** tells a volunteer nothing about who lives there. Hiding an address also turns this off, so that house looks like any other.
+- **"Do not return"** flags the house immediately. After 7 days, any contacts and answers there are deleted. The wait allows for a mistaken tap.
+- **A contact's name** cannot be saved without recorded consent.
+- **Contacts** are deleted after 12 months without activity. Each church can change this.
+
+## How access is enforced
+
+Postgres row-level security applies the rules, so a bug in a screen or an API route cannot skip them. Every table also has a rule keeping it inside one church, and links between tables include the church, so a card cannot point at another church's data.
+
+The database cannot handle these, so the app must:
+
+- **Verify the login** before setting the user and church for a request. Everything else depends on this.
+- **Log card views and exports** to `access_log`. The database logs assistant use itself, but not ordinary reads.
+- **Erase outing data from the phone** when the outing ends. The server cannot reach a phone that is offline.
+- **Track GPS only during an outing,** and send the houses visited, never the trail. There is no table for a trail.
+
+**The host's own access:** whoever runs the server can technically read the data. The plan is no staff screen for browsing churches, logged database access, and encrypted disks and backups. End-to-end encryption would go further, but it would break search, maps and alerts, and a lost key would mean lost records.
+
+## How features use it
+
+| Feature | Source |
+|---|---|
+| Attendance list, regulars first | `roster()` |
+| Haven't been here in a while | `absentee` view, with a snooze date per person |
+| Church map and visitation route | `mapped_person` view, which leaves out hidden addresses |
+| Meeting place closest to everyone | PostGIS `st_geometricmedian` over `mapped_person` (straight-line distance) |
+| Volunteer's map | `outing_map()` |
+| What an assistant can use | `ai_people()`, `ai_attendance()`, `ai_suggest()` |
+| Expiry and deletion | `purge()`, run nightly |
+
+## API and MCP
+
+People use the app through its screens or through an assistant such as Claude. Both use the same set of actions, so there is one place to add a feature and one place to check who can use it.
+
+```
+screens   -> API  \
+                    actions -> Postgres
+assistant -> MCP  /
+```
+
+Each action is defined once in TypeScript: its name, its input, and a function that runs it. The API exposes every action. MCP exposes only those that also say what an assistant may see, so a new action is private until someone decides otherwise.
+
+### Tickets instead of names
+
+An assistant sees a ticket such as `P3f9a0c21b7de` in place of a person. It can reason about tickets and hand them back, but it cannot turn one into a name.
+
+1. The assistant reads patterns: "P3f9a0c21b7de came most weeks, now about half, last here 4 weeks ago."
+2. It suggests a visit and gives the ticket back with a reason.
+3. The database looks up the person and saves the suggestion. The assistant only gets a link.
+4. The pastor opens the link, sees the real name and address, and approves or dismisses it.
+
+The MCP server uses its own database login, `ai`. That login cannot read any table and can call only three functions, so a bug in the MCP server cannot leak a name.
+
+| MCP tool | The assistant sees | The user sees |
+|---|---|---|
+| `list_people` | Ticket, status, weeks away, how often they came in the last 13 weeks and the 13 before, whether someone is already on it | |
+| `attendance_totals` | People per week, blank under 5 | |
+| `suggest` a visit, route or meeting place | A link | Real cards, a real map, and an approve button |
+
+Never available to an assistant, even as a ticket: notes, custom fields, addresses, contacts from outreach, roles, exports and deletion.
+
+Rules worth knowing:
+
+- **Off by default.** Only a pastor can turn it on. Only pastors and admins can connect an assistant.
+- **Anyone can be left out** with `hide_from_ai` on their card.
+- **Tickets differ per user and change daily,** so they cannot be used to follow someone over time.
+- **An assistant suggests and a person approves.** Nothing changes until the user taps approve in the app.
+- **Every use is logged,** and the pastor can see it.
+- **Regular alerts do not need an assistant.** "Away 3 weeks" is built into the app. An assistant adds the less obvious patterns.
+
+### Showing names in the chat
+
+`suggest` returns a link, which works in any assistant. In Claude it can also open a panel beside the chat, using the MCP Apps extension. The panel must load names straight from our server with the user's own sign-in. Anything returned by the tool itself passes through the assistant's company.
+
+Build the panel's sign-in first, as a small trial. It is the one part of this not yet proven, and the link covers us if it does not work.
+
+### What this cannot protect
+
+- **Names the user types into the chat.** The app's own search is the private way to look someone up.
+- **An assistant with its own browser,** if the user signs in to the app there.
+- **Email the assistant can read.** Our emails must never contain a name.
+
+## Not in this draft
+
+- Assistant access for visitation workers and volunteers, and outing or survey totals over MCP
+- Marking children. Until then, set `hide_from_ai` on their cards
+
+- Logins for ordinary members or children
+- Names collected door-to-door
+- Invitations, notifications and texting
+- Merging duplicate cards
+
+## Biggest open risk
+
+Automatic marking needs a map point for every house before the outing starts. Free US address data exists (National Address Database, OpenAddresses, Overture Maps), but coverage varies by county. Check the pastor's town before building this feature.
+
+## Running the tests
+
+Needs Postgres 16 with PostGIS.
+
+```sh
+createdb church_cards
+psql -v ON_ERROR_STOP=1 -d church_cards -f db/schema.sql
+psql -v ON_ERROR_STOP=1 -d church_cards -f db/test.sql
+```

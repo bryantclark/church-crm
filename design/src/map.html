@@ -1,0 +1,20 @@
+<svg class="cc" viewBox="{{view}}" preserveAspectRatio="{{align}}" role="img" aria-label="{{label}}" style="display: block; width: {{width}}; height: {{height}}; background: #e6eff8">
+  <rect x="104" y="506" width="252" height="128" rx="16" fill="#cfe5d6"></rect>
+  <path d="M-200 560C40 520 60 640 230 600S330 760 420 1200" fill="none" stroke="#a9d0f3" stroke-width="20" stroke-linecap="round"></path>
+  <g fill="#bcdac6"><circle cx="132" cy="532" r="9"></circle><circle cx="156" cy="546" r="7"></circle><circle cx="322" cy="528" r="10"></circle><circle cx="300" cy="548" r="7"></circle><circle cx="336" cy="608" r="8"></circle></g>
+  <path d="M-600 -60H1700M-600 120H1700M-600 300H1700M-600 480H1700M-600 660H1700M-600 840H1700M-190 -600V1500M90 -600V1500M370 -600V1500M650 -600V1500M930 -600V1500M1210 -600V1500" stroke="#ffffff" stroke-width="22" fill="none"></path>
+  <sc-for list="{{areas}}" as="a" hint-placeholder-count="0"><g data-tap="1" onClick="{{a.tap}}"><rect x="{{a.x}}" y="{{a.y}}" width="252" height="132" rx="18" fill="{{a.fill}}" stroke="{{a.line}}" stroke-width="2.5"></rect></g></sc-for>
+  <g fill="#8ea4bd"><rect x="120" y="242" width="58" height="32" rx="6"></rect><path d="M816 366V338L850 322L884 338V366Z" stroke="#8ea4bd" stroke-width="4" stroke-linejoin="round"></path><path d="M850 298V320M843 305H857" stroke="#8ea4bd" stroke-width="4" stroke-linecap="round"></path></g>
+  <g fill="#ffffff" font-size="12" text-anchor="middle"><text x="149" y="262">Library</text><text x="850" y="356">Church</text></g>
+  <sc-for list="{{houses}}" as="h" hint-placeholder-count="0"><g transform="{{h.t}}" onClick="{{h.tap}}" data-tap="{{h.num}}" style="pointer-events: {{h.events}}">
+    <sc-if value="{{h.ring}}" hint-placeholder-val="{{ false }}"><rect x="-21" y="-19" width="42" height="38" rx="11" fill="#ffc83a"></rect></sc-if>
+    <rect x="-16" y="-14" width="32" height="28" rx="7" fill="{{h.fill}}" stroke="{{h.line}}" stroke-width="{{h.w}}"></rect>
+    <text y="4.300" text-anchor="middle" font-size="12" fill="{{h.fg}}">{{h.num}}</text>
+    <sc-if value="{{h.cross}}" hint-placeholder-val="{{ false }}"><path d="M-13 11L13 -11" stroke="#ffffff" stroke-width="2" stroke-linecap="round"></path></sc-if>
+  </g></sc-for>
+  <path d="{{path}}" fill="none" stroke="#ffffff" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"></path>
+  <path d="{{path}}" fill="none" stroke="#2f70d6" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"></path>
+  <g fill="#566b85" font-size="{{size}}" stroke="#ffffff" stroke-width="4" paint-order="stroke" text-anchor="middle" dominant-baseline="central"><sc-for list="{{names}}" as="n" hint-placeholder-count="0"><text x="{{n.x}}" y="{{n.y}}">{{n.name}}</text></sc-for></g>
+  <sc-for list="{{pins}}" as="p" hint-placeholder-count="0"><g data-tap="1" onClick="{{p.tap}}" transform="{{p.t}}"><circle r="26" fill="transparent"></circle><circle cy="2" r="{{p.r}}" fill="#0f2138" fill-opacity=".16"></circle><circle r="{{p.r}}" fill="{{p.fill}}" stroke="{{p.line}}" stroke-width="3"></circle><text y="5.500" text-anchor="middle" font-size="15" fill="{{p.fg}}">{{p.text}}</text></g></sc-for>
+  <sc-for list="{{me}}" as="m" hint-placeholder-count="0"><g class="me" style="transform: translate({{m.x}}px, {{m.y}}px)"><circle r="16" fill="#2f70d6" fill-opacity=".2"></circle><circle r="7" fill="#2f70d6" stroke="#ffffff" stroke-width="3"></circle></g></sc-for>
+</svg>

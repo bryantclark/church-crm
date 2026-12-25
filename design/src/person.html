@@ -1,0 +1,32 @@
+<div class="stack">
+  <section class="panel">
+    <div class="pad row" style="align-items: flex-start; gap: 16px">
+      <span class="av" style="width: 68px; height: 68px; font-size: 24px">{{person.initials}}</span>
+      <div class="grow stack" style="gap: 6px; padding-top: 4px">
+        <h2 style="font-size: 25px">{{person.name}}</h2>
+        <div class="row" style="gap: 10px; flex-wrap: wrap"><span class="tag" style="background: {{person.tb}}; color: {{person.tf}}">{{person.status}}</span><small>{{person.seen}}</small></div>
+      </div>
+      <sc-if value="{{lead}}" hint-placeholder-val="{{ true }}"><button type="button" class="btn" aria-label="{{person.editText}}" onClick="{{person.toggleEdit}}" style="width: 44px; min-height: 44px; padding: 0"><sc-if value="{{person.reading}}" hint-placeholder-val="{{ true }}">@i:pencil@</sc-if><sc-if value="{{person.editing}}" hint-placeholder-val="{{ false }}">@i:check@</sc-if></button></sc-if>
+    </div>
+    <sc-if value="{{person.editing}}" hint-placeholder-val="{{ false }}"><div class="stack" style="padding: 0 20px 20px"><label for="pname">Name, or leave blank<input id="pname" value="{{person.nameRaw}}" onChange="{{person.setName}}"></label><label for="pstatus">Status<select id="pstatus" value="{{person.statusRaw}}" onChange="{{person.setStatus}}"><sc-for list="{{person.statuses}}" as="o" hint-placeholder-count="4"><option value="{{o.id}}">{{o.name}}</option></sc-for></select></label></div></sc-if>
+    <div style="padding: 0 20px 20px"><div aria-hidden="true" style="display: flex; gap: 5px; margin-bottom: 8px"><sc-for list="{{person.bars}}" as="b" hint-placeholder-count="13"><span style="flex: 1; height: 22px; border-radius: 6px; background: {{b.bg}}"></span></sc-for></div><small>{{person.often}}</small></div>
+  </section>
+  <section class="panel">
+    <sc-if value="{{person.hasHome}}" hint-placeholder-val="{{ true }}"><button type="button" class="item" onClick="{{person.openHome}}"><span class="num">{{person.number}}</span><span class="grow"><span class="name">{{person.street}}</span><small>Open the house card</small></span><span style="color: #7d90a8">@i:next@</span></button></sc-if>
+    <sc-for list="{{person.rows}}" as="f" hint-placeholder-count="5"><div class="item"><div class="grow">
+      <sc-if value="{{person.reading}}" hint-placeholder-val="{{ true }}"><div class="row" style="gap: 6px"><small>{{f.name}}</small><sc-if value="{{f.only}}" hint-placeholder-val="{{ false }}"><small class="row" style="gap: 4px">@i:lock:14@{{f.only}}</small></sc-if></div><p style="font-weight: 500; color: {{f.dim}}">{{f.value}}</p></sc-if>
+      <sc-if value="{{person.editing}}" hint-placeholder-val="{{ false }}"><label for="{{f.id}}">{{f.name}}<input id="{{f.id}}" value="{{f.raw}}" onChange="{{f.set}}"></label></sc-if>
+    </div></div></sc-for>
+    <sc-if value="{{lead}}" hint-placeholder-val="{{ true }}">
+      <div class="item"><div class="grow"><label for="pto">Assigned to visit<select id="pto" value="{{person.to}}" onChange="{{person.assign}}"><sc-for list="{{person.visitors}}" as="o" hint-placeholder-count="3"><option value="{{o.id}}">{{o.name}}</option></sc-for></select></label></div></div>
+      <button type="button" class="item" role="switch" aria-checked="{{person.shown}}" onClick="{{person.hide}}"><span class="grow"><b>Show address on maps</b><br><small>Off keeps it from maps, routes and volunteers</small></span><span class="switch" style="background: {{person.track}}"><i style="transform: translateX({{person.knob}})"></i></span></button>
+    </sc-if>
+  </section>
+  <sc-if value="{{person.showHidden}}" hint-placeholder-val="{{ false }}"><section class="panel pad row" style="align-items: flex-start"><span style="color: #1f62c9">@i:lock@</span><p><b>Not shown to this role</b><br><small>{{person.hiddenList}}</small></p></section></sc-if>
+  <sc-if value="{{person.notes}}" hint-placeholder-val="{{ true }}">
+  <section class="panel pad stack"><div class="row" style="align-items: flex-start"><div class="grow"><h2>Pastor's notes</h2><small>Only the pastor can read these</small></div><span style="color: #1f62c9">@i:lock@</span></div>
+    <sc-for list="{{person.noteRows}}" as="n" hint-placeholder-count="1"><div><small>{{n.on}}</small><p>{{n.text}}</p></div></sc-for>
+    <label for="note">New note<textarea id="note" rows="2" value="{{person.draft}}" onChange="{{person.setDraft}}"></textarea></label>
+    <button type="button" class="btn" onClick="{{person.addNote}}">Save note</button>
+  </section></sc-if>
+</div>

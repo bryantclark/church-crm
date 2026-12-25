@@ -1,0 +1,184 @@
+<div class="cc" style="width: 390px; height: 844px; position: relative; overflow: hidden; scrollbar-width: none; background: radial-gradient(420px 320px at 12% 0%, #c3dcfa, rgba(195, 220, 250, 0)), radial-gradient(380px 340px at 100% 34%, #d5e8ff, rgba(213, 232, 255, 0)), radial-gradient(300px 240px at 88% 100%, rgba(255, 224, 138, .34), rgba(255, 224, 138, 0)), #eaf2fb">
+
+<main style="position: absolute; inset: 0; overflow-y: auto; padding-bottom: {{endPad}}; -webkit-mask-image: {{fade}}; mask-image: {{fade}}">
+<sc-if value="{{titled}}" hint-placeholder-val="{{ true }}">
+<header class="row" style="padding: {{headTop}} 20px 18px"><div class="grow"><sc-if value="{{isCard}}" hint-placeholder-val="{{ false }}"><button type="button" class="glass chip" onClick="{{toPeople}}" style="padding: 0 18px 0 10px; gap: 4px; font-weight: 600; color: #174a99">@i:back@All people</button></sc-if><sc-if value="{{isPage}}" hint-placeholder-val="{{ true }}"><h1>{{title}}</h1></sc-if></div><button type="button" class="glass round" aria-label="View as another role" onClick="{{openView}}" style="font-size: 14px; font-weight: 600; text-align: center">{{initials}}</button></header>
+</sc-if>
+<sc-if value="{{msg}}" hint-placeholder-val="{{ false }}"><p role="status" class="panel row" style="margin: 0 16px 14px; padding: 13px 18px; border-radius: 18px; font-weight: 500"><span style="color: #1f62c9; display: grid">@i:check@</span>{{msg}}</p></sc-if>
+
+<sc-if value="{{blocked}}" hint-placeholder-val="{{ false }}">
+<section class="panel pad stack" style="margin: 0 16px"><span style="color: #1f62c9">@i:lock:28@</span><h2>{{blockedText}}</h2><p style="color: #4d6079">The server refuses it too, so nothing is sent to their phone.</p><button type="button" class="btn main" onClick="{{home}}">Go to their first screen</button></section>
+</sc-if>
+
+<sc-if value="{{is.people}}" hint-placeholder-val="{{ true }}">
+<div class="stack" style="padding: 0 16px">
+  <div class="row" style="gap: 10px"><div class="find">@i:search@<input id="q" type="search" aria-label="Search people and addresses" placeholder="Name or address" value="{{q}}" onChange="{{setQ}}"></div><sc-if value="{{lead}}" hint-placeholder-val="{{ true }}"><button type="button" class="btn main" aria-label="New card" onClick="{{newCard}}" style="flex: none; width: 50px; height: 50px; padding: 0">@i:plus:22@</button></sc-if></div>
+  <div style="display: flex; gap: 8px; overflow-x: auto; margin: 0 -16px; padding: 0 16px"><sc-for list="{{filters}}" as="f" hint-placeholder-count="5"><button type="button" class="chip" aria-pressed="{{f.on}}" onClick="{{f.pick}}" style="background: {{f.bg}}; color: {{f.fg}}">{{f.name}}<span style="opacity: .75">{{f.count}}</span></button></sc-for></div>
+  <sc-if value="{{mineOnly}}" hint-placeholder-val="{{ false }}"><small style="padding: 0 4px">Only the people assigned to {{me}}</small></sc-if>
+  <sc-if value="{{noCards}}" hint-placeholder-val="{{ false }}"><p class="panel pad">No cards match. Try part of a name or a street.</p></sc-if>
+  <div class="panel"><sc-for list="{{directory}}" as="p" hint-placeholder-count="8"><button type="button" class="item" onClick="{{p.open}}">
+    <span class="av">{{p.initials}}</span>
+    <span class="grow"><span class="name">{{p.name}}</span><small>{{p.sub}}</small><sc-if value="{{p.away}}" hint-placeholder-val="{{ false }}"><small class="row" style="gap: 8px; padding-left: 3px; color: #0f2138; font-weight: 500"><span class="sun"></span>{{p.away}}</small></sc-if></span>
+    <span class="tag" style="background: {{p.tb}}; color: {{p.tf}}">{{p.status}}</span>
+  </button></sc-for></div>
+</div>
+</sc-if>
+
+<sc-if value="{{is.person}}" hint-placeholder-val="{{ false }}">
+<div style="padding: 0 16px">@PERSON@</div>
+</sc-if>
+
+<sc-if value="{{is.house}}" hint-placeholder-val="{{ false }}">
+<div class="stack" style="padding: 0 16px">
+  <section class="panel pad row" style="gap: 18px"><span class="num" style="min-width: 96px; height: 78px; font-size: 36px; border-radius: 22px">{{house.num}}</span><h2 style="font-size: 25px">{{house.street}}</h2></section>
+  <sc-if value="{{house.isDnv}}" hint-placeholder-val="{{ false }}"><section class="panel pad stack" style="gap: 6px"><b class="row" style="gap: 10px"><span class="sun"></span>Do not visit, since {{house.dnv}}</b><small>Volunteers see this and walk past.</small><sc-if value="{{lead}}" hint-placeholder-val="{{ true }}"><button type="button" class="text" onClick="{{house.unflag}}">Allow visits again</button></sc-if></section></sc-if>
+  <h3 style="padding: 6px 4px 0">Who lives here</h3>
+  <section class="panel"><sc-for list="{{house.people}}" as="p" hint-placeholder-count="1"><button type="button" class="item" onClick="{{p.open}}"><span class="av">{{p.initials}}</span><span class="grow name">{{p.name}}</span><span class="tag" style="background: {{p.tb}}; color: {{p.tf}}">{{p.status}}</span></button></sc-for><sc-if value="{{house.empty}}" hint-placeholder-val="{{ false }}"><p class="item">No one on record</p></sc-if></section>
+  <h3 style="padding: 6px 4px 0">Visits</h3>
+  <section class="panel"><sc-if value="{{house.noVisits}}" hint-placeholder-val="{{ false }}"><p class="item">No visits yet</p></sc-if><sc-for list="{{house.visits}}" as="v" hint-placeholder-count="2"><div class="item"><div class="grow"><b>{{v.result}}</b><br><small>{{v.gave}}</small></div><small>{{v.on}}</small></div></sc-for></section>
+  <section class="panel pad stack"><label for="door">At the door<select id="door" value="{{house.door}}" onChange="{{house.setDoor}}"><sc-for list="{{house.doors}}" as="o" hint-placeholder-count="5"><option value="{{o.id}}">{{o.name}}</option></sc-for></select></label>
+    <sc-if value="{{house.open}}" hint-placeholder-val="{{ true }}"><sc-if value="{{lead}}" hint-placeholder-val="{{ true }}">
+      <sc-if value="{{house.noAsk}}" hint-placeholder-val="{{ true }}"><button type="button" class="btn" onClick="{{house.setAsk}}" style="color: #a3231b">Mark do not visit</button></sc-if>
+      <sc-if value="{{house.ask}}" hint-placeholder-val="{{ false }}"><p>Everyone will skip this house. Contact details kept here are deleted after 7 days.</p><div class="row"><button type="button" class="btn stop grow" onClick="{{house.flag}}">Do not visit</button><button type="button" class="btn" onClick="{{house.cancel}}">Cancel</button></div></sc-if>
+    </sc-if></sc-if></section>
+</div>
+</sc-if>
+
+<sc-if value="{{is.attendance}}" hint-placeholder-val="{{ false }}">
+<div class="stack" style="padding: 0 16px">
+  <section class="panel pad row"><div class="grow"><h2>Sunday morning</h2><small>May 16, 2027</small></div><div style="text-align: right"><span style="font-size: 40px; line-height: 1; font-weight: 700; letter-spacing: -.04em; color: #1f62c9">{{attendance.count}}</span> <small>here</small></div></section>
+  <sc-if value="{{attendance.open}}" hint-placeholder-val="{{ true }}">
+    <div class="find">@i:search@<input id="aq" type="search" aria-label="Find a name" placeholder="Find a name" value="{{attendance.q}}" onChange="{{attendance.setQ}}"></div>
+    <sc-if value="{{attendance.hasUsual}}" hint-placeholder-val="{{ true }}"><h3 style="padding: 4px 4px 0">Usually here</h3><div class="grid" style="grid-template-columns: repeat(2, minmax(0, 1fr))"><sc-for list="{{attendance.usual}}" as="p" hint-placeholder-count="14">@TILE@</sc-for></div></sc-if>
+    <sc-if value="{{attendance.hasOthers}}" hint-placeholder-val="{{ true }}"><h3 style="padding: 4px 4px 0">Everyone else</h3><div class="grid" style="grid-template-columns: repeat(2, minmax(0, 1fr))"><sc-for list="{{attendance.others}}" as="p" hint-placeholder-count="6">@TILE@</sc-for></div></sc-if>
+    <sc-if value="{{attendance.none}}" hint-placeholder-val="{{ false }}"><p style="padding: 0 4px">No one by that name yet.</p></sc-if>
+    <sc-if value="{{attendance.notAdding}}" hint-placeholder-val="{{ true }}"><button type="button" class="btn" onClick="{{attendance.startAdd}}">@i:plus@Add someone new</button></sc-if>
+    <sc-if value="{{attendance.adding}}" hint-placeholder-val="{{ false }}"><section class="panel pad stack"><label for="newname">Visitor's name<input id="newname" value="{{attendance.newName}}" onChange="{{attendance.setNew}}"></label><div class="row"><button type="button" class="btn main grow" onClick="{{attendance.add}}">Add and mark here</button><button type="button" class="btn" onClick="{{attendance.cancelAdd}}">Cancel</button></div></section></sc-if>
+  </sc-if>
+  <sc-if value="{{attendance.taken}}" hint-placeholder-val="{{ false }}"><section class="panel pad stack"><span style="color: #1f62c9">@i:check:32@</span><h2>Attendance saved</h2><p>{{attendance.missingCount}} people who usually come weren't marked.</p><p style="color: #4d6079">{{attendance.missing}}</p><sc-if value="{{lead}}" hint-placeholder-val="{{ true }}"><button type="button" class="btn main" onClick="{{toFollowup}}">See who needs a follow up</button></sc-if><button type="button" class="btn" onClick="{{attendance.reopen}}">Mark someone else</button></section></sc-if>
+</div>
+</sc-if>
+
+<sc-if value="{{is.followup}}" hint-placeholder-val="{{ false }}">
+<div class="stack" style="padding: 0 16px">
+  <h3 style="padding: 0 4px">Weeks away before someone shows up here</h3>
+  <div class="seg"><sc-for list="{{followup.options}}" as="o" hint-placeholder-count="4"><button type="button" aria-pressed="{{o.on}}" onClick="{{o.pick}}" style="background: {{o.seg}}; color: {{o.fg}}">{{o.name}}</button></sc-for></div>
+  <sc-if value="{{followup.none}}" hint-placeholder-val="{{ false }}"><p class="panel pad">Everyone has been here or checked on.</p></sc-if>
+  <sc-for list="{{followup.rows}}" as="p" hint-placeholder-count="4"><section class="panel pad stack">
+    <button type="button" class="row" onClick="{{p.open}}"><span class="av">{{p.initials}}</span><span class="grow"><span class="name">{{p.name}}</span><small>{{p.habit}}</small></span><span class="tag row" style="gap: 7px; background: #fff0c4; color: #664700">{{p.weeks}} weeks</span></button>
+    <sc-if value="{{p.toText}}" hint-placeholder-val="{{ false }}"><p class="row" style="gap: 8px; color: #174a99; font-weight: 500">@i:check@{{p.toText}}</p></sc-if>
+    <sc-if value="{{p.free}}" hint-placeholder-val="{{ true }}"><button type="button" class="btn main" onClick="{{p.ask}}">Ask Walt to visit</button></sc-if>
+    <div class="row" style="gap: 8px"><button type="button" class="btn grow" onClick="{{p.done}}" style="padding: 0">Checked on</button><button type="button" class="btn grow" onClick="{{p.later}}" style="padding: 0">Wait 4 weeks</button></div>
+  </section></sc-for>
+  <sc-if value="{{followup.changed}}" hint-placeholder-val="{{ false }}"><button type="button" class="btn" onClick="{{followup.undo}}">Bring them back</button></sc-if>
+</div>
+</sc-if>
+
+<sc-if value="{{is.route}}" hint-placeholder-val="{{ false }}">
+<div class="stack" style="padding: 0 16px">
+  <section class="panel" style="overflow: hidden"><div style="height: 280px"><dc-import name="TownMap" houses="{{route.houses}}" pins="{{route.pins}}" path="{{route.path}}" view="{{route.view}}" height="280px" label="Route from the church to each stop" hint-size="356px,280px"></dc-import></div>
+    <div class="pad"><h2>{{route.count}} stops, {{route.miles}} miles</h2><p style="color: #4d6079; margin-top: 4px">{{route.minutes}} minutes on foot. {{route.saved}}.</p></div></section>
+  <sc-if value="{{route.none}}" hint-placeholder-val="{{ false }}"><p class="panel pad">Add someone below to plan a route.</p></sc-if>
+  <section class="panel"><sc-for list="{{route.stops}}" as="p" hint-placeholder-count="4"><div class="item" style="flex-wrap: wrap; padding: 14px 18px"><span class="av" style="width: 34px; height: 34px; background: {{p.bg}}; color: {{p.fg}}">{{p.n}}</span><button type="button" class="grow" onClick="{{p.open}}"><span class="name">{{p.name}}</span><small>{{p.addr}}<br>{{p.best}}</small></button>
+      <div class="stack" style="gap: 0; align-items: flex-end"><button type="button" class="btn" aria-pressed="{{p.done}}" onClick="{{p.mark}}" style="min-height: 44px; padding: 0 16px; font-size: 15px">{{p.markText}}</button><button type="button" onClick="{{p.drop}}" style="font-size: 14px; color: #4d6079; padding: 0 16px">Leave out</button></div></div></sc-for></section>
+  <sc-if value="{{route.leftOut}}" hint-placeholder-val="{{ true }}"><p class="row" style="padding: 0 6px; gap: 12px; align-items: flex-start"><span class="sun" style="margin-top: 7px"></span>{{route.leftOut}}</p></sc-if>
+  <sc-if value="{{route.hasMore}}" hint-placeholder-val="{{ false }}"><h3 style="padding: 0 4px">Add a stop</h3><div class="wrap"><sc-for list="{{route.more}}" as="p" hint-placeholder-count="4"><button type="button" class="chip" onClick="{{p.add}}" style="background: rgba(255, 255, 255, .78)">{{p.name}}</button></sc-for></div></sc-if>
+</div>
+</sc-if>
+
+<sc-if value="{{is.meet}}" hint-placeholder-val="{{ false }}">
+<div class="stack" style="padding: 0 16px">
+  <section class="panel" style="overflow: hidden"><div style="height: 270px"><dc-import name="TownMap" houses="{{meet.houses}}" pins="{{meet.pins}}" path="{{meet.path}}" view="{{meet.view}}" height="270px" label="Homes joined to the closest meeting place" hint-size="356px,270px"></dc-import></div>
+    <div class="pad stack"><h2>Closest to all {{meet.count}}</h2><sc-if value="{{meet.none}}" hint-placeholder-val="{{ false }}"><p>Choose who is coming.</p></sc-if>
+    <sc-for list="{{meet.places}}" as="r" hint-placeholder-count="4"><div class="stack" style="gap: 6px"><div class="row"><b class="grow">{{r.name}}</b><small>{{r.avg}}</small></div><div class="bar" aria-hidden="true"><i style="width: {{r.w}}; background: {{r.bg}}"></i></div></div></sc-for></div></section>
+  <h3 style="padding: 4px 4px 0">Who is coming</h3><div class="wrap"><sc-for list="{{meet.people}}" as="p" hint-placeholder-count="12"><button type="button" class="chip" aria-pressed="{{p.on}}" onClick="{{p.tap}}" style="background: {{p.bg}}; color: {{p.fg}}">{{p.name}}</button></sc-for></div><small style="padding: 0 4px">{{meet.hidden}}</small>
+</div>
+</sc-if>
+
+<sc-if value="{{is.plan}}" hint-placeholder-val="{{ false }}">
+<div class="stack" style="padding: 0 16px">
+  <section class="panel pad stack">
+    <label for="oname">Name<input id="oname" value="{{plan.name}}" onChange="{{plan.setName}}"></label>
+    <label for="odate">Date<input id="odate" type="date" value="{{plan.date}}" onChange="{{plan.setDate}}"></label>
+    <div class="grid" style="grid-template-columns: repeat(2, minmax(0, 1fr))"><label for="ofrom">Starts<input id="ofrom" type="time" value="{{plan.from}}" onChange="{{plan.setFrom}}"></label><label for="oto">Ends<input id="oto" type="time" value="{{plan.to}}" onChange="{{plan.setTo}}"></label></div>
+  </section>
+  <section class="panel" style="overflow: hidden"><div style="height: 270px"><dc-import name="TownMap" houses="{{plan.houses}}" areas="{{plan.areas}}" view="{{plan.view}}" height="270px" big="{{ true }}" label="Tap a block to add it" hint-size="356px,270px"></dc-import></div>
+    <div class="pad"><h2>{{plan.count}} houses</h2><small>{{plan.skips}} already connected, {{plan.dnv}} do not visit</small>
+    <details style="margin-top: 6px"><summary class="text" style="min-height: 44px; padding-top: 11px">Choose blocks from a list</summary><div class="wrap"><sc-for list="{{plan.areas}}" as="a" hint-placeholder-count="6"><button type="button" class="chip" aria-pressed="{{a.on}}" onClick="{{a.tap}}" style="background: {{a.soft}}; color: {{a.fg}}">{{a.name}}</button></sc-for></div></details></div></section>
+  <section class="panel pad stack">
+    <h3>Volunteers</h3><div class="wrap"><sc-for list="{{plan.team}}" as="t" hint-placeholder-count="3"><button type="button" class="chip" aria-pressed="{{t.on}}" onClick="{{t.tap}}" style="background: {{t.soft}}; color: {{t.fg}}">{{t.name}}</button></sc-for></div>
+    <label for="ohand">Handed out at every house<input id="ohand" value="{{plan.handed}}" onChange="{{plan.setHanded}}"></label>
+    <button type="button" class="row" role="switch" aria-checked="{{plan.survey}}" onClick="{{plan.flipSurvey}}"><span class="grow"><b>Neighborhood survey</b><br><small>Three questions, no names</small></span><span class="switch" style="background: {{plan.track}}"><i style="transform: translateX({{plan.knob}})"></i></span></button>
+  </section>
+  <sc-if value="{{plan.notReady}}" hint-placeholder-val="{{ false }}"><p class="row" style="padding: 0 6px"><span class="sun"></span>{{plan.notReady}}</p></sc-if>
+  <sc-if value="{{plan.ready}}" hint-placeholder-val="{{ true }}"><button type="button" class="btn main" onClick="{{plan.start}}" style="min-height: 56px; font-size: 17px">Start the outing</button></sc-if>
+</div>
+</sc-if>
+
+<sc-if value="{{is.fields}}" hint-placeholder-val="{{ false }}">
+<div class="stack" style="padding: 0 16px">
+  <sc-if value="{{fields.listing}}" hint-placeholder-val="{{ true }}">
+    <sc-for list="{{fields.groups}}" as="g" hint-placeholder-count="3"><div><div class="row" style="padding: 0 4px"><h3 class="grow">{{g.name}}</h3><button type="button" class="text" onClick="{{g.add}}">Add field</button></div><section class="panel"><sc-for list="{{g.rows}}" as="f" hint-placeholder-count="4"><button type="button" class="item" onClick="{{f.pick}}"><span class="grow"><b>{{f.name}}</b><br><small>{{f.see}}</small></span><span style="color: #7d90a8">@i:next@</span></button></sc-for></section></div></sc-for>
+    <small style="padding: 0 4px">{{fields.locked}}</small>
+  </sc-if>
+  <sc-if value="{{fields.open}}" hint-placeholder-val="{{ false }}"><section class="panel pad stack">
+    <label for="fname">Field name<input id="fname" value="{{fields.name}}" onChange="{{fields.setName}}"></label>
+    <label for="ftype">Kind of answer<select id="ftype" value="{{fields.type}}" onChange="{{fields.setType}}"><sc-for list="{{fields.types}}" as="t" hint-placeholder-count="8"><option value="{{t}}">{{t}}</option></sc-for></select></label></section>
+    @SEE@
+    <button type="button" class="btn main" onClick="{{fields.close}}">Done</button></sc-if>
+</div>
+</sc-if>
+
+<sc-if value="{{is.access}}" hint-placeholder-val="{{ false }}">
+<div class="stack" style="padding: 0 16px">
+  <h3 style="padding: 0 4px">What each role sees</h3>
+  <section class="panel"><sc-for list="{{access.roles}}" as="r" hint-placeholder-count="5"><div class="item"><div class="grow"><b>{{r.name}}</b><br><small>{{r.sees}}</small></div><button type="button" class="text" onClick="{{r.pick}}">View as</button></div></sc-for></section>
+  <h3 style="padding: 6px 4px 0">Staff and volunteers</h3>
+  <section class="panel"><sc-for list="{{access.staff}}" as="p" hint-placeholder-count="5"><details class="item" style="display: block"><summary class="row" style="min-height: 44px"><span class="grow"><b>{{p.name}}</b><br><small>{{p.text}}</small></span><span class="text" style="font-size: 15px">Change</span></summary><div class="wrap" style="padding: 10px 0 6px"><sc-for list="{{p.roles}}" as="r" hint-placeholder-count="5"><button type="button" class="chip" aria-pressed="{{r.on}}" onClick="{{r.tap}}" style="background: {{r.soft}}; color: {{r.fg}}">{{r.name}}</button></sc-for></div></details></sc-for></section>
+  <sc-if value="{{access.readOnly}}" hint-placeholder-val="{{ false }}"><small style="padding: 0 4px">Only the pastor can change roles.</small></sc-if>
+  <h3 style="padding: 6px 4px 0">Recently opened</h3>
+  <section class="panel"><sc-for list="{{access.opened}}" as="o" hint-placeholder-count="3"><p class="item" style="display: block"><b>{{o.who}}</b> {{o.what}}<br><small>{{o.when}}</small></p></sc-for></section>
+</div>
+</sc-if>
+
+<sc-if value="{{is.more}}" hint-placeholder-val="{{ false }}">
+<div class="stack" style="padding: 0 16px"><section class="panel"><sc-for list="{{menu}}" as="m" hint-placeholder-count="6"><button type="button" class="item" onClick="{{m.go}}" style="min-height: 74px"><span class="num" style="color: #1f62c9">@NAVICON:m:22@</span><span class="grow"><span class="name">{{m.name}}</span><small>{{m.about}}</small></span><span style="color: #7d90a8">@i:next@</span></button></sc-for></section>
+<small style="text-align: center">{{church}}</small></div>
+</sc-if>
+</main>
+
+<sc-if value="{{is.map}}" hint-placeholder-val="{{ false }}">
+<div ref="{{mapRef}}" style="position: absolute; inset: 0; overflow: auto"><dc-import name="TownMap" houses="{{map.houses}}" pins="{{map.pins}}" view="{{map.view}}" width="{{map.width}}" height="auto" label="Map of homes by status" hint-size="900px,900px"></dc-import></div>
+<div style="position: absolute; left: 0; right: 0; top: {{mapTop}}; display: flex; gap: 8px; overflow-x: auto; padding: 4px 16px 24px"><sc-for list="{{map.layers}}" as="l" hint-placeholder-count="4"><button type="button" class="chip glass" aria-pressed="{{l.on}}" onClick="{{l.pick}}" style="opacity: {{l.dim}}"><span style="width: 13px; height: 13px; border-radius: 50%; box-shadow: 0 0 0 1px #8fa8c4; background: {{l.dot}}"></span>{{l.name}}</button></sc-for></div>
+<div class="glass" style="position: absolute; right: 16px; top: 132px; border-radius: 999px; display: flex; flex-direction: column; color: #174a99"><button type="button" aria-label="Zoom in" onClick="{{map.zoomIn}}" style="width: 46px; height: 48px; display: grid; place-items: center">@i:plus@</button><button type="button" aria-label="Zoom out" onClick="{{map.zoomOut}}" style="width: 46px; height: 48px; display: grid; place-items: center">@i:minus@</button></div>
+<section class="glass stack" style="position: absolute; left: 12px; right: 12px; bottom: {{dock}}; border-radius: 26px; padding: 18px 20px; gap: 8px">
+  <sc-if value="{{map.unpicked}}" hint-placeholder-val="{{ true }}"><b>Tap a pin to see who lives there</b><small>{{map.hidden}}</small></sc-if>
+  <sc-if value="{{map.picked}}" hint-placeholder-val="{{ false }}"><div class="row"><h2 class="grow">{{map.addr}}</h2><button type="button" aria-label="Close" onClick="{{map.close}}" style="width: 44px; display: grid; place-items: center; margin-right: -12px">@i:close@</button></div><sc-if value="{{map.dnv}}" hint-placeholder-val="{{ false }}"><b class="row" style="gap: 10px"><span class="sun"></span>Do not visit</b></sc-if><sc-for list="{{map.people}}" as="p" hint-placeholder-count="1"><button type="button" class="row" onClick="{{p.open}}"><span class="av">{{p.initials}}</span><span class="grow name">{{p.name}}</span><span class="tag" style="background: {{p.tb}}; color: {{p.tf}}">{{p.status}}</span></button></sc-for><button type="button" class="btn main" onClick="{{map.openHouse}}">Open the house card</button></sc-if>
+</section>
+</sc-if>
+
+<sc-if value="{{is.live}}" hint-placeholder-val="{{ false }}">
+<sc-if value="{{live.running}}" hint-placeholder-val="{{ true }}">
+<div style="position: absolute; inset: 0"><dc-import name="TownMap" houses="{{live.houses}}" me="{{live.me}}" view="{{live.view}}" align="xMidYMin meet" label="Your street. Visited houses are blue." height="844px" hint-size="390px,844px"></dc-import></div>
+<div class="row" style="position: absolute; left: 16px; right: 16px; top: {{mapTop}}; justify-content: space-between"><span class="glass chip" style="font-weight: 600">{{live.left}} houses left</span><button type="button" class="glass chip" onClick="{{live.end}}" style="font-weight: 600; color: #174a99">Finish</button></div>
+<div class="stack" style="position: absolute; left: 12px; right: 12px; bottom: {{dock}}; gap: 10px">
+  <div class="row" style="gap: 8px"><button type="button" class="glass chip" onClick="{{live.toggleWalk}}" style="padding: 0 13px; gap: 6px; color: #174a99; font-weight: 600">@i:play:15@{{live.walkText}}</button><button type="button" class="glass chip" onClick="{{live.signal}}" style="padding: 0 13px; gap: 6px; color: #174a99; font-weight: 600">@i:signal:17@{{live.signalText}}</button><small class="glass" style="padding: 3px 10px; border-radius: 999px; font-size: 13px">Demo</small></div>
+  <sc-if value="{{live.offline}}" hint-placeholder-val="{{ false }}"><p role="status" class="glass row" style="border-radius: 20px; padding: 12px 18px; font-size: 15px; font-weight: 500"><span class="sun"></span>{{live.offlineText}}</p></sc-if>
+  <section class="glass stack" style="border-radius: 30px; padding: 20px; max-height: 420px; overflow-y: auto">@VISIT@</section>
+</div>
+</sc-if>
+<sc-if value="{{live.ended}}" hint-placeholder-val="{{ false }}"><div style="position: absolute; inset: 0; overflow-y: auto; padding: 84px 16px {{endPad}}"><section class="panel pad stack"><h1>{{live.seen}} houses visited</h1><sc-for list="{{live.tally}}" as="t" hint-placeholder-count="5"><div class="stack" style="gap: 7px"><div class="row"><span class="grow">{{t.name}}</span><b>{{t.n}}</b></div><div class="bar" aria-hidden="true"><i style="width: {{t.w}}; background: #2f70d6"></i></div></div></sc-for><small>The house list has been erased from this phone. Your path was never saved.</small><button type="button" class="btn" onClick="{{live.resume}}">Go back, I'm not done</button></section></div></sc-if>
+</sc-if>
+
+<sc-if value="{{is.attendance}}" hint-placeholder-val="{{ false }}"><sc-if value="{{attendance.open}}" hint-placeholder-val="{{ true }}"><div style="position: absolute; left: 16px; right: 16px; bottom: {{dock}}"><button type="button" class="btn main" onClick="{{attendance.save}}" style="width: 100%; min-height: 56px; font-size: 17px">Save attendance</button></div></sc-if></sc-if>
+
+<sc-if value="{{hasTabs}}" hint-placeholder-val="{{ true }}">
+<nav aria-label="Main" class="glass" style="position: absolute; left: 12px; right: 12px; bottom: 18px; display: flex; padding: 5px; border-radius: 999px"><sc-for list="{{tabs}}" as="t" hint-placeholder-count="5"><button type="button" aria-current="{{t.current}}" onClick="{{t.go}}" style="flex: 1 1 0; min-width: 0; min-height: 58px; border-radius: 999px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 11.500px; font-weight: 600; letter-spacing: -.01em; background: {{t.bg}}; color: {{t.fg}}">@NAVICON:t:23@{{t.name}}</button></sc-for></nav>
+</sc-if>
+
+<sc-if value="{{preview}}" hint-placeholder-val="{{ false }}"><div class="glass row" style="position: absolute; top: 12px; left: 16px; right: 16px; z-index: 3; padding: 2px 6px 2px 18px; border-radius: 999px"><span class="sun"></span><b class="grow" style="font-size: 15px">Viewing as {{roleName}}</b><button type="button" class="text" onClick="{{stopView}}" style="padding: 0 12px">Stop</button></div></sc-if>
+<sc-if value="{{surveyOpen}}" hint-placeholder-val="{{ false }}"><section role="dialog" aria-label="Survey" style="position: absolute; inset: 0; background: linear-gradient(180deg, #d9e8fa, #eef5fc 40%); overflow-y: auto; padding: 24px 20px 28px; z-index: 4"><div class="row" style="margin-bottom: 26px; gap: 14px"><span class="num" style="min-width: 68px; height: 56px; font-size: 24px">{{live.num}}</span><div class="grow"><h2>{{live.street}}</h2><small>No names needed</small></div></div>@SURVEY@</section></sc-if>
+<sc-if value="{{viewing}}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 0; background: rgba(15, 45, 90, .28); display: flex; align-items: flex-end; padding: 10px; z-index: 5"><section role="dialog" aria-label="View as a role" class="glass" style="width: 100%; border-radius: 34px; padding: 20px 10px 12px; max-height: 100%; overflow-y: auto; background: rgba(247, 251, 255, .9)"><div class="row" style="padding: 0 10px 8px"><h2 class="grow">See the app as</h2><button type="button" aria-label="Close" onClick="{{closeView}}" style="width: 44px; display: grid; place-items: center">@i:close@</button></div><sc-for list="{{access.roles}}" as="r" hint-placeholder-count="5"><button type="button" class="row" aria-pressed="{{r.on}}" onClick="{{r.pick}}" style="width: 100%; padding: 12px 14px; border-radius: 22px; background: {{r.tint}}"><span class="grow"><b style="font-size: 17px">{{r.name}}</b><br><small>{{r.sees}}</small></span><span style="color: #1f62c9; opacity: {{r.mark}}">@i:check@</span></button></sc-for></section></div>
+</sc-if>
+</div>

@@ -1,0 +1,269 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-25T15:15:27Z"
+ },
+ "title": "Church contact card app",
+ "launch": {
+  "view": "canvas",
+  "page": "phone"
+ },
+ "pages": [
+  {
+   "id": "phone",
+   "name": "Phone app"
+  },
+  {
+   "id": "web",
+   "name": "Website"
+  },
+  {
+   "id": "parts",
+   "name": "Parts"
+  }
+ ],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Phone app, start here",
+   "page": "phone",
+   "is_interactive": true
+  },
+  "Attendance.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Attendance",
+   "page": "phone",
+   "is_interactive": true
+  },
+  "Outing.dc.html": {
+   "x": 940,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Live outing",
+   "page": "phone",
+   "is_interactive": true
+  },
+  "Offline.dc.html": {
+   "x": 1410,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Live outing, no signal",
+   "page": "phone",
+   "is_interactive": true
+  },
+  "PersonCard.dc.html": {
+   "x": 1880,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Person card",
+   "page": "phone",
+   "is_interactive": true
+  },
+  "PersonVisitation.dc.html": {
+   "x": 2350,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Same card, visitation team",
+   "page": "phone",
+   "is_interactive": true
+  },
+  "HouseCard.dc.html": {
+   "x": 2820,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "House card",
+   "page": "phone",
+   "is_interactive": true
+  },
+  "FollowUp.dc.html": {
+   "x": 0,
+   "y": 1000,
+   "w": 390,
+   "h": 844,
+   "title": "Follow up",
+   "page": "phone",
+   "is_interactive": true
+  },
+  "Map.dc.html": {
+   "x": 470,
+   "y": 1000,
+   "w": 390,
+   "h": 844,
+   "title": "Church map",
+   "page": "phone",
+   "is_interactive": true
+  },
+  "Route.dc.html": {
+   "x": 940,
+   "y": 1000,
+   "w": 390,
+   "h": 844,
+   "title": "Visit route",
+   "page": "phone",
+   "is_interactive": true
+  },
+  "Meet.dc.html": {
+   "x": 1410,
+   "y": 1000,
+   "w": 390,
+   "h": 844,
+   "title": "Meeting place",
+   "page": "phone",
+   "is_interactive": true
+  },
+  "Plan.dc.html": {
+   "x": 1880,
+   "y": 1000,
+   "w": 390,
+   "h": 844,
+   "title": "Plan an outing",
+   "page": "phone",
+   "is_interactive": true
+  },
+  "Fields.dc.html": {
+   "x": 2350,
+   "y": 1000,
+   "w": 390,
+   "h": 844,
+   "title": "Card fields",
+   "page": "phone",
+   "is_interactive": true
+  },
+  "Access.dc.html": {
+   "x": 2820,
+   "y": 1000,
+   "w": 390,
+   "h": 844,
+   "title": "Roles and access",
+   "page": "phone",
+   "is_interactive": true
+  },
+  "Website.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1360,
+   "h": 1370,
+   "title": "Website, start here",
+   "page": "web",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "WebAttendance.dc.html": {
+   "x": 1440,
+   "y": 0,
+   "w": 1360,
+   "h": 960,
+   "title": "Attendance",
+   "page": "web",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "WebPlan.dc.html": {
+   "x": 0,
+   "y": 1450,
+   "w": 1360,
+   "h": 1180,
+   "title": "Plan an outing",
+   "page": "web",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "WebOuting.dc.html": {
+   "x": 1440,
+   "y": 1450,
+   "w": 1360,
+   "h": 960,
+   "title": "Outing, leader view",
+   "page": "web",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "WebFields.dc.html": {
+   "x": 0,
+   "y": 2900,
+   "w": 1360,
+   "h": 960,
+   "title": "Card fields",
+   "page": "web",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "WebAccess.dc.html": {
+   "x": 1440,
+   "y": 2900,
+   "w": 1360,
+   "h": 1280,
+   "title": "Roles and access",
+   "page": "web",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "WebMap.dc.html": {
+   "x": 0,
+   "y": 4350,
+   "w": 1360,
+   "h": 960,
+   "title": "Church map",
+   "page": "web",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "WebRoute.dc.html": {
+   "x": 1440,
+   "y": 4350,
+   "w": 1360,
+   "h": 960,
+   "title": "Visit route",
+   "page": "web",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "TownMap.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 800,
+   "h": 624,
+   "title": "Map drawing, shared",
+   "page": "parts"
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "Attendance.dc.html",
+  "Outing.dc.html",
+  "Offline.dc.html",
+  "PersonCard.dc.html",
+  "PersonVisitation.dc.html",
+  "HouseCard.dc.html",
+  "FollowUp.dc.html",
+  "Map.dc.html",
+  "Route.dc.html",
+  "Meet.dc.html",
+  "Plan.dc.html",
+  "Fields.dc.html",
+  "Access.dc.html",
+  "Website.dc.html",
+  "WebAttendance.dc.html",
+  "WebPlan.dc.html",
+  "WebOuting.dc.html",
+  "WebFields.dc.html",
+  "WebAccess.dc.html",
+  "WebMap.dc.html",
+  "WebRoute.dc.html",
+  "TownMap.dc.html"
+ ],
+ "notes": {},
+ "designSystems": []
+}
