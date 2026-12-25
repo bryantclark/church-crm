@@ -10,6 +10,7 @@ import { AccountButton } from './Account'
 import { Tap } from './buttons'
 import { Glass } from './Glass'
 import { Grow, Row } from './layout'
+import { Loading } from './notices'
 import { T } from './text'
 import { backdrop, color, useWide } from './theme'
 
@@ -98,11 +99,20 @@ export function Screen({ title, back, footer, children, width = 1100 }: ScreenPr
           contentContainerStyle={{ paddingBottom: dock + (footer ? 84 : 16) }}
         >
           <Header title={title} back={back} />
-          <View style={{ paddingHorizontal: wide ? 24 : 16, gap: 14, maxWidth: width + 48 }}>{children}</View>
+          <View style={{ paddingHorizontal: wide ? 24 : 16, gap: 14, maxWidth: wide ? width + 48 : undefined }}>
+            {children}
+            <Loading />
+          </View>
         </ScrollView>
         {footer && (
           <View
-            style={{ position: 'absolute', left: wide ? 24 : 16, right: wide ? 24 : 16, bottom: dock, maxWidth: width }}
+            style={{
+              position: 'absolute',
+              left: wide ? 24 : 16,
+              right: wide ? 24 : 16,
+              bottom: dock,
+              maxWidth: wide ? width : undefined,
+            }}
           >
             {footer}
           </View>

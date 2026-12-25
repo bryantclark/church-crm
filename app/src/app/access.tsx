@@ -28,7 +28,7 @@ export default function Access() {
     <Screen title="Roles and access" back width={1100}>
       <Problem error={error ?? set.error} />
       <Row wrap gap={24} style={{ alignItems: 'flex-start' }}>
-        <Stack style={{ flexGrow: 2, flexBasis: 330 }}>
+        <Stack style={{ flexGrow: 2, flexBasis: 330, maxWidth: '100%' }}>
           <T as="h3">Staff and volunteers</T>
           <List
             items={staff}
@@ -65,7 +65,7 @@ export default function Access() {
               <Button icon={Plus} title="Add someone" onPress={() => setAdding(true)} />
             ))}
         </Stack>
-        <Stack style={{ flexGrow: 1, flexBasis: 330 }}>
+        <Stack style={{ flexGrow: 1, flexBasis: 330, maxWidth: '100%' }}>
           <T as="h3">What each role sees</T>
           <List
             items={roles}

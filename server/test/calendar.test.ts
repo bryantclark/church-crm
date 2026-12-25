@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, expect, test, vi } from 'vitest'
 import { z } from 'zod'
 import type { Call } from '../src/api.ts'
-import { app, at, days, makeChurch } from './helpers.ts'
+import { app, at, days, find, makeChurch } from './helpers.ts'
 
 let pastor: Call
 let worker: Call
@@ -32,7 +32,9 @@ test('the private feed', async () => {
 
 /** Stands in for Google Calendar, and keeps the events it is given. */
 function fakeGoogle() {
-  const events = new Map<string, { summary: string }>([['old', { summary: 'A visit that was cancelled' }]])
+  const events = new Map<string, { summary: string; location?: string }>([
+    ['old', { summary: 'A visit that was cancelled' }],
+  ])
   let working = true
   vi.stubGlobal('fetch', async (url: string, { method = 'GET', body }: RequestInit) => {
     if (!working) return new Response('', { status: 500 })
@@ -44,11 +46,17 @@ function fakeGoogle() {
       events.delete(id ?? '')
       return new Response(null, { status: 204 })
     }
-    const event = z.object({ id: z.string(), summary: z.string() }).parse(JSON.parse(z.string().parse(body)))
+    const event = z
+      .object({ id: z.string(), summary: z.string(), location: z.string().optional() })
+      .parse(JSON.parse(z.string().parse(body)))
     events.set(event.id, event)
     return Response.json(event)
   })
-  return { titles: () => [...events.values()].map(({ summary }) => summary), break: () => (working = false) }
+  return {
+    titles: () => [...events.values()].map(({ summary }) => summary),
+    places: () => [...events.values()].map(({ location }) => location),
+    break: () => (working = false),
+  }
 }
 
 /** Agrees on Google's page, and returns what Google sends back to the app. */
@@ -109,4 +117,26 @@ test('a visit is still saved when Google is down', async () => {
   await book('Ivy', days(4))
   await expect.poll(() => log.mock.calls).toEqual([[expect.stringContaining('Google answered 500')]])
   expect((await pastor('listVisits')).map(({ name }) => name)).toContain('Ivy')
+})
+
+test('a new name or a hidden address reaches the calendar', async () => {
+  const google = fakeGoogle()
+  const id = await book('Lee', days(2), ids.visitation)
+  await expect.poll(google.titles).toContain('Visit Lee')
+  await pastor('savePerson', { id, name: 'Leah' })
+  await expect.poll(google.titles).toContain('Visit Leah')
+  expect(google.places()).toContain('7 Feed St, Dayton')
+  await pastor('savePerson', { id, addressHidden: true })
+  await expect.poll(google.places).not.toContain('7 Feed St, Dayton')
+})
+
+test('someone who leaves keeps nothing in their calendar', async () => {
+  const google = fakeGoogle()
+  await book('Max', days(2), ids.visitation)
+  await expect.poll(google.titles).toContain('Visit Max')
+  const { email, name, roles } = find(await pastor('listStaff'), ({ id }) => id === ids.visitation)
+  await pastor('setStaff', { email, name, roles: [] })
+  await expect.poll(google.titles).toEqual([])
+  await pastor('setStaff', { email, name, roles })
+  await expect.poll(async () => (await worker('getCalendar')).google).toBe(false)
 })

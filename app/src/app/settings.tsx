@@ -132,6 +132,7 @@ function Assistant() {
   const { server } = useSession()
   const { data: church } = useAction('getChurch')
   const allow = useChange('allowAssistants')
+  const disconnect = useChange('disconnectAssistants')
   if (!church) return null
   return (
     <Panel pad>
@@ -157,11 +158,16 @@ function Assistant() {
           <T as="small">
             Visits you add to your calendar show real names. An assistant that can read your calendar will see those.
           </T>
+          {disconnect.isSuccess ? (
+            <Done>Disconnected. Any that were connected stop within an hour.</Done>
+          ) : (
+            <Link title="Disconnect my assistants" onPress={() => disconnect.mutate()} />
+          )}
         </>
       ) : (
         !pastor && <T as="small">Your pastor has not turned this on.</T>
       )}
-      <Problem error={allow.error} />
+      <Problem error={allow.error ?? disconnect.error} />
     </Panel>
   )
 }

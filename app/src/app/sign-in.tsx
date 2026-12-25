@@ -79,12 +79,12 @@ export default function SignIn() {
   return (
     <Centered title="Check your email">
       <Panel pad>
-        <T>We sent a 6-digit code to {email.trim()}.</T>
+        <T>We sent an 8-digit code to {email.trim()}.</T>
         <Field
           title="Code"
           inputMode="numeric"
           autoComplete="one-time-code"
-          maxLength={6}
+          maxLength={8}
           value={code}
           onChangeText={setCode}
           onSubmitEditing={() => enter.mutate()}
@@ -93,7 +93,7 @@ export default function SignIn() {
         <Button
           kind="main"
           title="Sign in"
-          disabled={code.length < 6 || enter.isPending}
+          disabled={code.length < 8 || enter.isPending}
           onPress={() => enter.mutate()}
         />
         <Problem error={enter.error} />

@@ -34,19 +34,25 @@ async function connect(cookie: string) {
     { cookie },
   )
   const { url } = z.object({ url: z.string() }).parse(await accepted.json())
-  const token = await app.request(`${origin}/api/auth/oauth2/token`, {
+  const response = await swap({
+    grant_type: 'authorization_code',
+    code: new URL(url).searchParams.get('code') ?? '',
+    redirect_uri,
+    code_verifier: verifier,
+  })
+  return z.object({ access_token: z.string(), refresh_token: z.string() }).parse(await response.json())
+}
+
+const swap = (proof: Record<string, string>) =>
+  app.request(`${origin}/api/auth/oauth2/token`, {
     method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({
-      grant_type: 'authorization_code',
-      code: new URL(url).searchParams.get('code') ?? '',
-      redirect_uri,
-      client_id,
-      code_verifier: verifier,
-      resource: `${origin}/mcp`,
-    }),
+    body: new URLSearchParams({ client_id: claude.client_id, resource: `${origin}/mcp`, ...proof }),
   })
-  return z.object({ access_token: z.string() }).parse(await token.json()).access_token
+
+const refresh = async (key: string) => {
+  const response = await swap({ grant_type: 'refresh_token', refresh_token: key })
+  return z.object({ refresh_token: z.string().optional() }).parse(await response.json()).refresh_token
 }
 
 /** Everything any assistant is sent, so the leak test can search all of it. */
@@ -132,7 +138,7 @@ beforeAll(async () => {
       if (here[i]) await pastor('markAttendance', { gatheringId: id, personId, present: true })
     }
   }
-  token = await connect(it.pastor.cookie)
+  token = (await connect(it.pastor.cookie)).access_token
 })
 
 test('needs a token, and a church that allows assistants', async () => {
@@ -258,11 +264,20 @@ describe('with assistants on', () => {
     ).rejects.toThrow('Unknown or expired ticket')
   })
 
+  test('disconnecting ends their access', async () => {
+    await it.as.pastor('disconnectAssistants')
+    const { refresh_token: first } = await connect(it.pastor.cookie)
+    const second = (await refresh(first)) ?? ''
+    expect(second).not.toBe('')
+    await it.as.pastor('disconnectAssistants')
+    expect(await refresh(second)).toBeUndefined()
+  })
+
   test('other roles cannot connect, and turning it off stops it', async () => {
     const { cookie, token: session } = await signIn('worker@example.com')
     await it.as.pastor('setStaff', { email: 'worker@example.com', name: 'Worker', roles: ['visitation', 'outreach'] })
     expect(await caller(session, it.church)('churches')).toHaveLength(1)
-    await expect(assistant(await connect(cookie))).rejects.toThrow('turn on assistants')
+    await expect(assistant((await connect(cookie)).access_token)).rejects.toThrow('turn on assistants')
     await it.as.pastor('allowAssistants', { allow: false })
     await expect(assistant(token)).rejects.toThrow('turn on assistants')
   })

@@ -15,7 +15,9 @@ import {
   Header,
   IconButton,
   PersonItem,
+  Loading,
   Pill,
+  pressed,
   Problem,
   Row,
   T,
@@ -73,7 +75,7 @@ export default function MapPage() {
               key={status}
               title={`${statusNames[status]}s`}
               dot={looks[status].pin}
-              aria-selected={!off.includes(status)}
+              {...pressed(!off.includes(status))}
               faded={off.includes(status)}
               onPress={() => setOff(toggle(off, status))}
             />
@@ -105,7 +107,10 @@ export default function MapPage() {
               <Button kind="main" title="Open the house card" onPress={() => router.push(`/house/${first.houseId}`)} />
             </>
           ) : isPending || error ? (
-            <Problem error={error} />
+            <>
+              <Loading />
+              <Problem error={error} />
+            </>
           ) : (
             <>
               <T weight={600}>{pins.length ? 'Tap a pin to see who lives there' : 'No homes to show yet'}</T>

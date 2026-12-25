@@ -66,7 +66,7 @@ export default function House() {
       )}
       <Problem error={update.error} />
       <Row wrap gap={18} style={{ alignItems: 'flex-start' }}>
-        <Stack style={{ flexGrow: 1, flexBasis: 320 }}>
+        <Stack style={{ flexGrow: 1, flexBasis: 320, maxWidth: '100%' }}>
           <T as="h3">Who lives here</T>
           <List
             items={house.people}
@@ -101,7 +101,7 @@ export default function House() {
             />
           )}
         </Stack>
-        <Stack style={{ flexGrow: 1, flexBasis: 320 }}>
+        <Stack style={{ flexGrow: 1, flexBasis: 320, maxWidth: '100%' }}>
           <T as="h3">Visits</T>
           <List
             items={house.visits}

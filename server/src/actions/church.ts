@@ -1,6 +1,8 @@
 import { z } from 'zod'
 import { action, one } from '../action.ts'
+import { disconnect } from '../auth.ts'
 import { syncCalendar } from '../calendar.ts'
+import { as } from '../db.ts'
 import { env } from '../env.ts'
 
 export const role = z.enum(['pastor', 'admin', 'visitation', 'attendance', 'outreach'])
@@ -73,6 +75,9 @@ export const allowAssistants = action(z.object({ allow: z.boolean() }), async (s
   else await sql`delete from ai_access`
 })
 
+/** Signs the user's own assistants out. */
+export const disconnectAssistants = action(z.void(), (_, __, { user }) => disconnect(user))
+
 export const listStaff = action(
   z.void(),
   (sql) => sql<{ id: string; name: string; email: string; roles: Role[] }[]>`
@@ -83,9 +88,15 @@ export const listStaff = action(
 
 export const setStaff = action(
   z.object({ email: z.email().toLowerCase(), name: z.string().trim().min(1), roles: z.array(role) }),
-  async (sql, { email, name, roles }) =>
-    one(await sql<{ id: string }[]>`select set_staff(${email}, ${name}, ${roles}::staff_role[]) as id`),
-  ({ church }, { id }) => syncCalendar({ user: id, church }),
+  async (sql, { email, name, roles }) => {
+    const { id } = one(await sql<{ id: string }[]>`select set_staff(${email}, ${name}, ${roles}::staff_role[]) as id`)
+    return { id, hasLeft: !roles.length }
+  },
+  async ({ church }, { id, hasLeft }) => {
+    const member = { user: id, church }
+    await syncCalendar(member)
+    if (hasLeft) await as(member, (sql) => sql`delete from calendar`)
+  },
 )
 
 export const listLog = action(

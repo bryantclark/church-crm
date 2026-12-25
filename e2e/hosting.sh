@@ -29,7 +29,7 @@ docker compose up -d --quiet-pull 2>/dev/null
 
 step 'sign in and add a church and a person'
 post auth/email-otp/send-verification-otp '{"email":"pat@example.com","type":"sign-in"}' > /dev/null
-otp=$(docker compose logs app | grep -oE '[0-9]{6} is your' | tail -1 | cut -c1-6)
+otp=$(docker compose logs app | grep -oE '[0-9]{8} is your' | tail -1 | cut -c1-8)
 token=$(post auth/sign-in/email-otp '{"email":"pat@example.com","otp":"'"$otp"'"}' -D - -o /dev/null | tr -d '\r' | sed -n 's/^set-auth-token: //p')
 church=$(post createChurch '{"name":"Chapel","pastor":"Pat"}' | grep -oE '[0-9a-f-]{36}')
 [ "$(post canCreateChurch '')" = false ]

@@ -6,7 +6,7 @@ import type { Call } from '../src/api.ts'
 const codes = new Map<string, string>()
 vi.mock('../src/mail.ts', () => ({
   sendMail: async (to: string, subject: string) => {
-    codes.set(to, subject.slice(0, 6))
+    codes.set(to, subject.slice(0, 8))
   },
 }))
 /** Stands in for the file Claude publishes to identify itself. */

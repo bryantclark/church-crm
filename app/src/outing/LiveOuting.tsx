@@ -31,6 +31,7 @@ export function LiveOuting({ outing, error }: { outing: Outing; error?: string }
   const { top } = useSafeAreaInsets()
   const { visits } = useOuting()
   const [focus, setFocus] = useState<Focus>({})
+  const [panelHeight, setPanelHeight] = useState(0)
   const pick = (houseId?: string) => setFocus({ houseId })
   // Walking up to the next house shows it, unless they are still answering at this one.
   const walk = useWalk(() => setFocus((before) => (before.mode ? before : {})))
@@ -79,7 +80,7 @@ export function LiveOuting({ outing, error }: { outing: Outing; error?: string }
         center={walk.following && walk.me ? walk.me : chosen}
         zoom={18}
         padding={wide ? { right: 430 } : { top: top + 70, bottom: dock + 260 }}
-        inset={wide ? { right: 410 } : { bottom: dock }}
+        inset={wide ? { right: 410 } : { bottom: dock + panelHeight }}
         dots={houses.map((one) => ({
           id: one.id,
           lon: one.lon,
@@ -90,14 +91,12 @@ export function LiveOuting({ outing, error }: { outing: Outing; error?: string }
           ring: one.id === house?.id,
         }))}
       />
-      <View style={{ position: 'absolute', left: 16, right: 16, top: top + (wide ? 16 : 10) }}>
-        <Controls
-          id={id}
-          running={running}
-          walk={walk}
-          left={houses.filter((one) => stateOf(one, visits) === 'open').length}
-        />
-      </View>
+      <Controls
+        id={id}
+        running={running}
+        walk={walk}
+        left={houses.filter((one) => stateOf(one, visits) === 'open').length}
+      />
       {wide ? (
         <View style={{ position: 'absolute', right: 0, top: 0, bottom: 0, width: 424 }}>
           <ScrollView contentContainerStyle={{ gap: 14, padding: 16 }}>
@@ -119,7 +118,12 @@ export function LiveOuting({ outing, error }: { outing: Outing; error?: string }
           </ScrollView>
         </View>
       ) : (
-        <View style={{ position: 'absolute', left: 12, right: 12, bottom: dock }}>{panel}</View>
+        <View
+          onLayout={({ nativeEvent }) => setPanelHeight(nativeEvent.layout.height)}
+          style={{ position: 'absolute', left: 12, right: 12, bottom: dock }}
+        >
+          {panel}
+        </View>
       )}
     </Backdrop>
   )
@@ -129,8 +133,10 @@ type ControlsProps = { id: string; running: boolean; walk: ReturnType<typeof use
 
 function Controls({ id, running, walk: { following, start, pause }, left }: ControlsProps) {
   const { lead } = useMe()
+  const wide = useWide()
+  const { top } = useSafeAreaInsets()
   return (
-    <Row gap={8} wrap>
+    <Row gap={8} wrap style={{ position: 'absolute', left: 16, right: wide ? 424 : 16, top: top + (wide ? 16 : 10) }}>
       {running && (
         <Pill title={following ? 'Pause' : 'Start walking'} on={!following} onPress={following ? pause : start} />
       )}

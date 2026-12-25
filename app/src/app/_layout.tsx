@@ -13,7 +13,7 @@ import { openArrival } from '../lib/arrival'
 import { useMe } from '../lib/roles'
 import { useSession } from '../lib/session'
 import { useOuting } from '../outing/store'
-import { Backdrop, Button, Notice, Panel, T } from '../ui'
+import { Backdrop, Button, Loading, Notice, Panel, T } from '../ui'
 import { SignOutButton } from '../ui/Account'
 import { Centered } from '../ui/Centered'
 import { ChooseChurch } from '../ui/ChooseChurch'
@@ -92,7 +92,9 @@ function SignedIn({ children }: { children: React.ReactNode }) {
       <SignOutButton />
     </Centered>
   ) : (
-    <Backdrop>{null}</Backdrop>
+    <Backdrop>
+      <Loading />
+    </Backdrop>
   )
 }
 

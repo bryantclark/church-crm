@@ -111,14 +111,14 @@ const SideLink = ({ page: { path, title, icon: Icon }, on }: { page: Page; on: b
 
 const shell = StyleSheet.create({
   bar: { position: 'absolute', left: 12, right: 12, flexDirection: 'row', padding: 5, borderRadius: 999 },
-  tab: { flex: 1, minHeight: 58, borderRadius: 999, alignItems: 'center', justifyContent: 'center', gap: 3 },
+  tab: { flexGrow: 1, minHeight: 58, borderRadius: 999, alignItems: 'center', justifyContent: 'center', gap: 3 },
   side: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    minHeight: 46,
+    minHeight: 42,
     paddingHorizontal: 13,
     borderRadius: 16,
-    marginBottom: 3,
+    marginBottom: 2,
   },
 })

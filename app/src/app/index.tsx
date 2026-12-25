@@ -12,6 +12,7 @@ import {
   Button,
   Chip,
   Header,
+  Loading,
   Panel,
   PersonItem,
   Problem,
@@ -81,14 +82,16 @@ function People() {
                   <SearchBox label="Name or address" value={text} onChangeText={setText} />
                   {!wide && newCard}
                 </Row>
-                <StatusFilter people={people} status={status} onChange={setStatus} />
+                <StatusFilter people={isPending ? undefined : people} status={status} onChange={setStatus} />
                 {!lead && <T as="small">Only the people assigned to you</T>}
                 <Problem error={error ?? create.error} />
               </View>
             </>
           }
           ListEmptyComponent={
-            isPending ? undefined : (
+            isPending ? (
+              <Loading />
+            ) : (
               <Panel pad style={{ marginHorizontal: margin }}>
                 <Empty searching={people.length > 0} />
               </Panel>
@@ -135,7 +138,7 @@ function People() {
   )
 }
 
-type StatusFilterProps = { people: Person[]; status?: Status; onChange: (status?: Status) => void }
+type StatusFilterProps = { people?: Person[]; status?: Status; onChange: (status?: Status) => void }
 
 const StatusFilter = ({ people, status, onChange }: StatusFilterProps) => (
   <ScrollView
@@ -144,12 +147,12 @@ const StatusFilter = ({ people, status, onChange }: StatusFilterProps) => (
     style={{ marginHorizontal: -16 }}
     contentContainerStyle={{ gap: 8, paddingHorizontal: 16 }}
   >
-    <Chip title="Everyone" count={people.length} on={!status} onPress={() => onChange()} />
+    <Chip title="Everyone" count={people?.length} on={!status} onPress={() => onChange()} />
     {keysOf(statusNames).map((one) => (
       <Chip
         key={one}
         title={`${statusNames[one]}s`}
-        count={people.filter((person) => person.status === one).length}
+        count={people?.filter((person) => person.status === one).length}
         on={status === one}
         onPress={() => onChange(one)}
       />

@@ -86,7 +86,7 @@ test.concurrent('a visitation worker sees only the people assigned to them', asy
   await expect
     .poll(async () => (await church.call('getPerson', { id: church.person('Thomas Adeyemi') })).notes.length)
     .toBe(1)
-  expect(await page.getByText('He would love').count()).toBe(0)
+  await expect.poll(() => page.getByText('He would love').count()).toBe(0)
   await page.goto(`${world.url}/person/${church.person('Mabel Stroud')}`)
   await see(page, 'Not found, or your role cannot do this.')
 })
