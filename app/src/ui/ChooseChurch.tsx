@@ -24,7 +24,12 @@ export function ChooseChurch({ error }: { error: Error | null }) {
           <Field title="Church name" value={name} onChangeText={setName} autoCapitalize="words" autoFocus />
           <Field title="Your name" value={pastor} onChangeText={setPastor} autoCapitalize="words" />
           <T as="small">You will be the pastor here. You can add more pastors later.</T>
-          <Button kind="main" title="Create" disabled={!name.trim() || !pastor.trim() || create.isPending} onPress={() => create.mutate({ name, pastor })} />
+          <Button
+            kind="main"
+            title="Create"
+            disabled={!name.trim() || !pastor.trim() || create.isPending}
+            onPress={() => create.mutate({ name, pastor })}
+          />
           <Problem error={create.error} />
         </Panel>
         <Link title="Back" onPress={() => setAdding(false)} />
@@ -33,13 +38,26 @@ export function ChooseChurch({ error }: { error: Error | null }) {
   return (
     <Centered title={churches.length ? 'Choose a church' : 'Welcome'}>
       <Problem error={error} />
-      {churches.length > 0
-        ? <List items={churches} render={(church, first) => (
+      {churches.length > 0 ? (
+        <List
+          items={churches}
+          render={(church, first) => (
             <Item key={church.id} first={first} next onPress={() => setSession({ church: church.id })}>
-              <Grow><T as="name">{church.name}</T><T as="small">{church.roles.map((role) => roleNames[role]).join(', ')}</T></Grow>
+              <Grow>
+                <T as="name">{church.name}</T>
+                <T as="small">{church.roles.map((role) => roleNames[role]).join(', ')}</T>
+              </Grow>
             </Item>
-          )} />
-        : <Panel pad><T>If your church already uses Church Cards, ask your pastor to add this email under Roles and access. Then come back here.</T></Panel>}
+          )}
+        />
+      ) : (
+        <Panel pad>
+          <T>
+            If your church already uses Church Cards, ask your pastor to add this email under Roles and access. Then
+            come back here.
+          </T>
+        </Panel>
+      )}
       <Button title="Set up a new church" onPress={() => setAdding(true)} />
       <Link title="Sign out" onPress={() => void signOut()} />
     </Centered>

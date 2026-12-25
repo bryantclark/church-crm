@@ -22,7 +22,7 @@ export function shortest<T extends Point>(stops: T[]): T[] {
     const next = left.reduce((best, stop, i) => (miles(last, stop) < miles(last, left[best]!) ? i : best), 0)
     route.push(...left.splice(next, 1))
   }
-  for (let improved = true; improved; ) {
+  for (let improved = true; improved;) {
     improved = false
     for (let i = 1; i < route.length - 1; i++)
       for (let j = i + 1; j < route.length; j++) {

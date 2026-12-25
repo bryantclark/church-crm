@@ -4,7 +4,9 @@ import * as Sharing from 'expo-sharing'
 
 /** Asks for a file and returns its text, or null when cancelled. */
 export async function pickText(): Promise<string | null> {
-  const { assets } = await DocumentPicker.getDocumentAsync({ type: ['text/csv', 'text/comma-separated-values', 'text/plain'] })
+  const { assets } = await DocumentPicker.getDocumentAsync({
+    type: ['text/csv', 'text/comma-separated-values', 'text/plain'],
+  })
   return assets?.[0] ? new File(assets[0].uri).text() : null
 }
 

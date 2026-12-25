@@ -2,12 +2,18 @@
   "name": "church-cards",
   "private": true,
   "license": "MIT",
+  "workspaces": [
+    "server",
+    "app",
+    "e2e"
+  ],
   "type": "module",
-  "engines": { "node": ">=22.18" },
-  "workspaces": ["server", "app", "e2e"],
   "scripts": {
     "check": "npm run check --workspaces",
     "test": "db/test.sh && npm test --workspaces",
     "demo": "npm run demo -w e2e"
+  },
+  "engines": {
+    "node": ">=22.18"
   }
 }

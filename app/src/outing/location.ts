@@ -13,7 +13,8 @@ TaskManager.defineTask<{ locations: Location.LocationObject[] }>(task, async ({ 
 /** Follows the phone's location, also with the screen off, until aborted. Fails when the user does not allow it. */
 export async function follow(onSample: (sample: Sample) => void, signal: AbortSignal) {
   const { granted } = await Location.requestForegroundPermissionsAsync()
-  if (!granted) throw new Error('Turn on location for Church Cards in your phone’s settings, or mark houses by tapping them.')
+  if (!granted)
+    throw new Error('Turn on location for Church Cards in your phone’s settings, or mark houses by tapping them.')
   if (signal.aborted) return
   listener = onSample
   await Location.startLocationUpdatesAsync(task, {

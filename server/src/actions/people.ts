@@ -8,10 +8,17 @@ const status = z.enum(['contact', 'visitor', 'regular', 'member'])
 export type Status = z.infer<typeof status>
 
 export type PersonRow = {
-  id: string; name: string | null; status: Status; houseId: string | null; address: string | null; weeksAway: number | null
+  id: string
+  name: string | null
+  status: Status
+  houseId: string | null
+  address: string | null
+  weeksAway: number | null
 }
 
-export const listPeople = action(z.void(), (sql) => sql<PersonRow[]>`
+export const listPeople = action(
+  z.void(),
+  (sql) => sql<PersonRow[]>`
   select p.id, p.name, p.status, h.id as house_id, h.address,
          extract(day from now() - a.last_attended)::int / 7 as weeks_away
   from person p
@@ -19,11 +26,17 @@ export const listPeople = action(z.void(), (sql) => sql<PersonRow[]>`
     select h.id, ${addressLine(sql)} as address from residence r join house h on h.id = r.house_id
     where r.person_id = p.id order by h.address limit 1) h on true
   left join absentee a on a.person_id = p.id
-  order by lower(regexp_replace(p.name, '^.* ', '')), p.name`)
+  order by lower(regexp_replace(p.name, '^.* ', '')), p.name`,
+)
 
 export type Person = {
-  id: string; name: string | null; status: Status; consentAt: Date | null; hideFromAi: boolean
-  absenceSnoozedUntil: string | null; lastAttended: Date | null
+  id: string
+  name: string | null
+  status: Status
+  consentAt: Date | null
+  hideFromAi: boolean
+  absenceSnoozedUntil: string | null
+  lastAttended: Date | null
   /** One entry per week for the last 13, oldest first. */
   weeks: boolean[]
   houses: { id: string; address: string; city: string; hidden: boolean }[]
@@ -33,7 +46,8 @@ export type Person = {
 }
 
 export const getPerson = action(z.object({ id: z.uuid() }), async (sql, { id }) => {
-  const person = one(await sql<Omit<Person, 'answers'>[]>`
+  const person = one(
+    await sql<Omit<Person, 'answers'>[]>`
     select p.id, p.name, p.status, p.consent_at, p.hide_from_ai, p.absence_snoozed_until::text,
       (select max(g.starts_at) from attendance a join gathering g on g.id = a.gathering_id
        where a.person_id = p.id) as last_attended,
@@ -50,7 +64,8 @@ export const getPerson = action(z.object({ id: z.uuid() }), async (sql, { id }) 
       coalesce((select json_agg(json_build_object('id', a.id, 'userId', a.user_id, 'name', u.name, 'startsAt', a.starts_at))
         from assignment a join app_user u on u.id = a.user_id
         where a.person_id = p.id and a.completed_at is null), '[]') as assignments
-    from person p where p.id = ${id}`)
+    from person p where p.id = ${id}`,
+  )
   await sql`insert into access_log (action, person_id) values ('open', ${id})`
   return { ...person, answers: await answers(sql, 'person', id) }
 })
@@ -58,7 +73,12 @@ export const getPerson = action(z.object({ id: z.uuid() }), async (sql, { id }) 
 export const savePerson = action(
   z.object({
     id: z.uuid().optional(),
-    name: z.string().trim().transform((name) => name || null).nullable().optional(),
+    name: z
+      .string()
+      .trim()
+      .transform((name) => name || null)
+      .nullable()
+      .optional(),
     status: status.optional(),
     consent: z.boolean().optional(),
     hideFromAi: z.boolean().optional(),
@@ -68,7 +88,8 @@ export const savePerson = action(
   }),
   async (sql, { id, consent, answers, address, addressHidden, ...rest }) => {
     const row = { ...rest, ...(consent !== undefined && { consentAt: consent ? new Date() : null }) }
-    if (!id) ({ id } = one(await sql<{ id: string }[]>`insert into person ${sql({ status: 'visitor', ...row })} returning id`))
+    if (!id)
+      ({ id } = one(await sql<{ id: string }[]>`insert into person ${sql({ status: 'visitor', ...row })} returning id`))
     else if (Object.keys(row).length) one(await sql`update person set ${sql(row)} where id = ${id} returning id`)
     if (answers) await saveAnswers(sql, 'person', id, answers)
     if (address !== undefined) await moveTo(sql, id, address)
@@ -82,7 +103,8 @@ async function moveTo(sql: Sql, person: string, address: z.infer<typeof addressI
   const left = await sql<{ hidden: boolean }[]>`
     delete from residence where person_id = ${person} and house_id is distinct from ${house} returning hidden`
   // Someone whose address is hidden stays hidden after a move.
-  if (house) await sql`insert into residence ${sql({ personId: person, houseId: house, hidden: left.some(({ hidden }) => hidden) })} on conflict do nothing`
+  if (house)
+    await sql`insert into residence ${sql({ personId: person, houseId: house, hidden: left.some(({ hidden }) => hidden) })} on conflict do nothing`
 }
 
 export const deletePerson = action(z.object({ id: z.uuid() }), async (sql, { id }) => {
@@ -95,11 +117,17 @@ export const addNote = action(z.object({ personId: z.uuid(), body: z.string().tr
 })
 
 export type Absentee = {
-  id: string; name: string | null; weeksAway: number; weeksPresent: number; phone: string | null
+  id: string
+  name: string | null
+  weeksAway: number
+  weeksPresent: number
+  phone: string | null
   visitors: { id: string; name: string }[]
 }
 
-export const listAbsent = action(z.void(), (sql) => sql<Absentee[]>`
+export const listAbsent = action(
+  z.void(),
+  (sql) => sql<Absentee[]>`
   select p.id, p.name, extract(day from now() - v.last_attended)::int / 7 as weeks_away,
     (select count(distinct date_trunc('week', g.starts_at))::int from attendance a join gathering g on g.id = a.gathering_id
      where a.person_id = p.id and g.starts_at > v.last_attended - interval '13 weeks') as weeks_present,
@@ -108,9 +136,14 @@ export const listAbsent = action(z.void(), (sql) => sql<Absentee[]>`
     coalesce((select json_agg(json_build_object('id', u.id, 'name', u.name)) from assignment a join app_user u on u.id = a.user_id
      where a.person_id = p.id and a.completed_at is null), '[]') as visitors
   from absentee v join person p on p.id = v.person_id
-  order by v.last_attended desc`)
+  order by v.last_attended desc`,
+)
 
-export const snoozeAbsence = action(z.object({ personId: z.uuid(), weeks: z.int().min(1).max(52) }),
+export const snoozeAbsence = action(
+  z.object({ personId: z.uuid(), weeks: z.int().min(1).max(52) }),
   async (sql, { personId, weeks }) => {
-    one(await sql`update person set absence_snoozed_until = current_date + ${weeks * 7}::int where id = ${personId} returning id`)
-  })
+    one(
+      await sql`update person set absence_snoozed_until = current_date + ${weeks * 7}::int where id = ${personId} returning id`,
+    )
+  },
+)

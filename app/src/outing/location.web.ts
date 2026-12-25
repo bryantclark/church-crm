@@ -5,13 +5,22 @@ export function follow(onSample: (sample: Sample) => void, signal: AbortSignal):
   return new Promise((resolve, reject) => {
     let lock: WakeLockSentinel | undefined
     const stayAwake = () => {
-      if (document.visibilityState === 'visible') navigator.wakeLock?.request('screen').then((got) => { lock = got }, () => {})
+      if (document.visibilityState === 'visible')
+        navigator.wakeLock?.request('screen').then(
+          (got) => {
+            lock = got
+          },
+          () => {},
+        )
     }
     stayAwake()
     document.addEventListener('visibilitychange', stayAwake)
     const watch = navigator.geolocation.watchPosition(
-      ({ coords, timestamp }) => onSample({ lon: coords.longitude, lat: coords.latitude, accuracy: coords.accuracy, at: timestamp }),
-      ({ code }) => { if (code === 1) reject(new Error('Allow location for this website, or mark houses by tapping them.')) },
+      ({ coords, timestamp }) =>
+        onSample({ lon: coords.longitude, lat: coords.latitude, accuracy: coords.accuracy, at: timestamp }),
+      ({ code }) => {
+        if (code === 1) reject(new Error('Allow location for this website, or mark houses by tapping them.'))
+      },
       { enableHighAccuracy: true, maximumAge: 1000 },
     )
     signal.addEventListener('abort', () => {
