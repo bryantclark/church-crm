@@ -1,7 +1,11 @@
+import { z } from 'zod'
 import type { Sql } from '../db.ts'
 import type { Field } from './fields.ts'
 
 export type Answer = Pick<Field, 'id' | 'name' | 'type' | 'options' | 'visibleTo'> & { value: unknown }
+
+/** Answers by field. An empty one removes the answer. */
+export const answersInput = z.record(z.uuid(), z.json())
 
 type Card = 'person' | 'house' | 'outing'
 
@@ -13,11 +17,12 @@ export const answers = (sql: Sql, card: Card, id: string) => sql<Answer[]>`
     and f.visible_to && (select my_roles())
   order by f.position, f.name`
 
-export async function saveAnswers(sql: Sql, card: Card, id: string, values: Record<string, unknown>) {
+export async function saveAnswers(sql: Sql, card: Card, id: string, values: z.infer<typeof answersInput>) {
   const column = sql(`${card}Id`)
   for (const [field, value] of Object.entries(values)) {
     await sql`delete from field_value where field_id = ${field} and ${column} = ${id}`
-    if (value !== null && value !== '' && !(Array.isArray(value) && !value.length))
-      await sql`insert into field_value (field_id, ${column}, value) values (${field}, ${id}, ${sql.json(value as never)})`
+    if (value !== null && value !== '' && !(Array.isArray(value) && !value.length)) {
+      await sql`insert into field_value (field_id, ${column}, value) values (${field}, ${id}, ${sql.json(value)})`
+    }
   }
 }

@@ -6,7 +6,7 @@ export const appDb = postgres(env.DATABASE_APP, options)
 export const aiDb = postgres(env.DATABASE_AI, options)
 
 export type Sql = postgres.TransactionSql
-export type Who = { user: string; church?: string; viewAs?: string }
+export type Who = { user: string; church?: string | undefined; viewAs?: string | undefined }
 
 /** Runs `work` in one transaction as this user at this church. Postgres applies the permissions. */
 export const as = <T>(who: Who, work: (sql: Sql) => Promise<T>, db = appDb) =>

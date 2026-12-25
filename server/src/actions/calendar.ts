@@ -12,7 +12,7 @@ export const getCalendar = action(z.void(), async (sql, _, who) => {
   return {
     feedUrl: `${env.URL}/calendar/${link.token}.ics`,
     google: link.google,
-    googleUrl: env.GOOGLE_CLIENT_ID ? googleUrl(who) : null,
+    googleUrl: googleUrl(who),
   }
 })
 

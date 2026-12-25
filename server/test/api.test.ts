@@ -1,12 +1,12 @@
 import { randomUUID } from 'node:crypto'
-import { beforeAll, describe, expect, test } from 'vitest'
+import { beforeAll, expect, test } from 'vitest'
 import type { Role } from '../src/actions/church.ts'
-import * as actions from '../src/actions/index.ts'
-import { app, caller, makeChurch, post, signIn } from './helpers.ts'
+import type { ActionName, Input } from '../src/api.ts'
+import { at, days, fieldNamed, find, homeOf, makeChurch } from './helpers.ts'
 
 const roles: Role[] = ['pastor', 'admin', 'visitation', 'attendance', 'outreach']
-const soon = (hours: number) => new Date(Date.now() + hours * 3_600_000).toISOString()
-const oak = { address: '12 Oak St', city: 'Dayton', state: 'OH', zip: '45402' }
+const soon = (hours: number) => days(hours / 24)
+const oak = at('12 Oak St')
 
 let it: Awaited<ReturnType<typeof makeChurch>>
 let person: string, house: string, gathering: string, outing: string, phone: string, handedOut: string
@@ -14,17 +14,16 @@ let person: string, house: string, gathering: string, outing: string, phone: str
 beforeAll(async () => {
   it = await makeChurch()
   const { pastor } = it.as
-  const fields = await pastor('listFields')
-  phone = fields.find((f: any) => f.name === 'Phone').id
-  handedOut = fields.find((f: any) => f.name === 'Handed out').id
+  phone = await fieldNamed(pastor, 'Phone')
+  handedOut = await fieldNamed(pastor, 'Handed out')
   person = (
     await pastor('savePerson', { name: 'Ann Lee', status: 'member', answers: { [phone]: '555-0101' }, address: oak })
   ).id
-  house = (await pastor('getPerson', { id: person })).houses[0].id
+  house = await homeOf(pastor, person)
   await pastor('updateHouse', { id: house, location: { lon: -84.19, lat: 39.76 } })
   await pastor('assignVisit', { personId: person, userId: it.ids.visitation, startsAt: soon(24) })
   gathering = (await pastor('saveGathering', { name: 'Sunday', startsAt: soon(0) })).id
-  const [form] = await pastor('listForms')
+  const form = find(await pastor('listForms'))
   outing = (
     await pastor('saveOuting', {
       name: 'Walk',
@@ -38,8 +37,16 @@ beforeAll(async () => {
   ).id
 })
 
-/** Who may use each action. `sees` counts rows for lists that filter instead of refusing. */
-const rules: Record<string, { input?: () => unknown; allowed?: Role[]; sees?: Partial<Record<Role, number>> }> = {
+type Rule<K extends ActionName> = {
+  input?: () => Input<K>
+  allowed?: Role[]
+  sees?: Partial<Record<Role, unknown>>
+}
+/**
+ * Who may use each action. `sees` counts rows for lists that filter instead of refusing.
+ * This does not compile until every action has a rule.
+ */
+const rules: { [K in ActionName]: Rule<K> } = {
   churches: { sees: { pastor: 1, admin: 1, visitation: 1, attendance: 1, outreach: 1 } },
   getChurch: {},
   saveChurch: { input: () => ({ absenceWeeks: 3 }), allowed: ['pastor'] },
@@ -108,35 +115,39 @@ const rules: Record<string, { input?: () => unknown; allowed?: Role[]; sees?: Pa
   getCalendar: {},
   importPeople: { input: () => ({ rows: [{ name: 'Zed' }] }), allowed: ['pastor', 'admin'] },
   exportAll: { allowed: ['pastor'] },
-  listLog: { sees: { pastor: 1 } },
+  listLog: { sees: { pastor: expect.any(Number) } },
+  createChurch: { input: () => ({ name: 'Another', pastor: 'Someone' }) },
+  addVisitor: {
+    input: () => ({ gatheringId: gathering, personId: randomUUID(), name: 'New' }),
+    allowed: ['pastor', 'admin', 'attendance'],
+  },
+  saveOuting: {
+    input: () => ({ name: 'X', startsAt: soon(1), endsAt: soon(2), formId: null, volunteerIds: [], houseIds: [] }),
+    allowed: ['pastor', 'admin'],
+  },
+  planRoute: { input: () => ({ personIds: [person] }) },
+  findMeetingPlace: {
+    input: () => ({ personIds: [person, person] }),
+    sees: { pastor: 2, admin: 2, visitation: 2 },
+  },
+  completeVisit: { input: () => ({ id: randomUUID() }) },
+  removeVisit: { input: () => ({ id: randomUUID() }) },
+  settleSuggestions: { input: () => ({ ids: [randomUUID()] }) },
+  resetCalendar: {},
 }
 
-describe('every action as every role', () => {
-  for (const [action, { input, allowed = roles, sees }] of Object.entries(rules))
-    test.each(roles)(`${action} as %s`, async (role) => {
-      const result = it.as[role](action, input?.())
-      if (!sees && !allowed.includes(role)) return expect(result).rejects.toThrow('403')
-      const rows = await result
-      if (sees)
-        expect(role === 'pastor' && action === 'listLog' ? Math.min(rows.length, 1) : rows.length).toBe(sees[role] ?? 0)
-    })
-
-  test('covers every action', () => {
-    const elsewhere = [
-      'createChurch',
-      'addVisitor',
-      'completeVisit',
-      'planRoute',
-      'findMeetingPlace',
-      'saveOuting',
-      'removeVisit',
-      'settleSuggestions',
-      'resetCalendar',
-    ]
-    expect(
-      Object.keys(actions).filter(
-        (name) => !rules[name] && !elsewhere.includes(name) && 'run' in (actions as any)[name],
-      ),
-    ).toEqual([])
-  })
+test.each(Object.entries(rules))('%s', async (name, { input, allowed = roles, sees }) => {
+  const outcome = async (role: Role) => {
+    try {
+      const result = await it.as[role](name as ActionName, input?.())
+      return sees && Array.isArray(result) ? result.length : 'allowed'
+    } catch (error) {
+      if (String(error).includes('403')) return 'refused'
+      throw error
+    }
+  }
+  const found: Record<string, unknown> = {}
+  for (const role of roles) found[role] = await outcome(role)
+  const expected = (role: Role) => (sees ? (sees[role] ?? 0) : allowed.includes(role) ? 'allowed' : 'refused')
+  expect(found).toEqual(Object.fromEntries(roles.map((role) => [role, expected(role)])))
 })

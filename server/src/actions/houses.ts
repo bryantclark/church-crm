@@ -1,8 +1,8 @@
 import { z } from 'zod'
 import { action, one } from '../action.ts'
 import type { Sql } from '../db.ts'
-import type { Point } from '../route.ts'
-import { answers, saveAnswers, type Answer } from './answers.ts'
+import { point, type Point } from '../route.ts'
+import { answers, answersInput, saveAnswers, type Answer } from './answers.ts'
 import type { Status } from './people.ts'
 
 export const addressInput = z.object({
@@ -36,7 +36,7 @@ export const searchAddresses = action(
   z.object({ text: z.string().trim().min(3) }),
   (sql, { text }) => sql<(z.infer<typeof addressInput> & Point)[]>`
   select address, unit, city, state, zip, st_x(location::geometry) as lon, st_y(location::geometry) as lat from address_point
-  where lower(address) like lower(${text.replace(/[\\%_]/g, '\\$&')}) || '%' order by address, unit limit 8`,
+  where lower(address) like lower(${text.replaceAll(/[\\%_]/g, '\\$&')}) || '%' order by address, unit limit 8`,
 )
 
 export type House = {
@@ -53,7 +53,8 @@ export type House = {
   visits: { id: string; visitedAt: string; result: VisitResult | null; outing: string | null }[]
   answers: Answer[]
 }
-export type VisitResult = 'no_answer' | 'talked' | 'declined' | 'do_not_return'
+export const visitResult = z.enum(['no_answer', 'talked', 'declined', 'do_not_return'])
+export type VisitResult = z.infer<typeof visitResult>
 
 export const getHouse = action(z.object({ id: z.uuid() }), async (sql, { id }) => {
   const house = one(
@@ -74,16 +75,18 @@ export const updateHouse = action(
   z.object({
     id: z.uuid(),
     doNotVisit: z.boolean().optional(),
-    location: z.object({ lon: z.number(), lat: z.number() }).optional(),
-    answers: z.record(z.uuid(), z.json()).optional(),
+    location: point.optional(),
+    answers: answersInput.optional(),
   }),
-  async (sql, { id, doNotVisit, location, answers }) => {
-    if (doNotVisit !== undefined)
+  async (sql, { id, doNotVisit, location, answers: changed }) => {
+    if (doNotVisit !== undefined) {
       one(await sql`update house set do_not_visit_at = ${doNotVisit ? new Date() : null} where id = ${id} returning id`)
-    if (location)
+    }
+    if (location) {
       one(
         await sql`update house set location = st_point(${location.lon}, ${location.lat}, 4326) where id = ${id} returning id`,
       )
-    if (answers) await saveAnswers(sql, 'house', id, answers)
+    }
+    if (changed) await saveAnswers(sql, 'house', id, changed)
   },
 )

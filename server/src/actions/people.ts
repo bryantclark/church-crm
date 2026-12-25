@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { action, one } from '../action.ts'
 import type { Sql } from '../db.ts'
-import { answers, saveAnswers, type Answer } from './answers.ts'
+import { answers, answersInput, saveAnswers, type Answer } from './answers.ts'
 import { addressInput, addressLine, saveHouse } from './houses.ts'
 
 const status = z.enum(['contact', 'visitor', 'regular', 'member'])
@@ -82,29 +82,33 @@ export const savePerson = action(
     status: status.optional(),
     consent: z.boolean().optional(),
     hideFromAi: z.boolean().optional(),
-    answers: z.record(z.uuid(), z.json()).optional(),
+    answers: answersInput.optional(),
     address: addressInput.nullable().optional(),
     addressHidden: z.boolean().optional(),
   }),
-  async (sql, { id, consent, answers, address, addressHidden, ...rest }) => {
+  async (sql, { id: existing, consent, answers: changed, address, addressHidden, ...rest }) => {
     const row = { ...rest, ...(consent !== undefined && { consentAt: consent ? new Date() : null }) }
-    if (!id)
-      ({ id } = one(await sql<{ id: string }[]>`insert into person ${sql({ status: 'visitor', ...row })} returning id`))
-    else if (Object.keys(row).length) one(await sql`update person set ${sql(row)} where id = ${id} returning id`)
-    if (answers) await saveAnswers(sql, 'person', id, answers)
+    const id = existing ?? (await addPerson(sql, row))
+    if (existing && Object.keys(row).length) one(await sql`update person set ${sql(row)} where id = ${id} returning id`)
+    if (changed) await saveAnswers(sql, 'person', id, changed)
     if (address !== undefined) await moveTo(sql, id, address)
     if (addressHidden !== undefined) await sql`update residence set hidden = ${addressHidden} where person_id = ${id}`
     return { id }
   },
 )
 
+const addPerson = async (sql: Sql, row: object) =>
+  one(await sql<{ id: string }[]>`insert into person ${sql({ status: 'visitor', ...row })} returning id`).id
+
 async function moveTo(sql: Sql, person: string, address: z.infer<typeof addressInput> | null) {
   const house = address && (await saveHouse(sql, address))
   const left = await sql<{ hidden: boolean }[]>`
     delete from residence where person_id = ${person} and house_id is distinct from ${house} returning hidden`
   // Someone whose address is hidden stays hidden after a move.
-  if (house)
-    await sql`insert into residence ${sql({ personId: person, houseId: house, hidden: left.some(({ hidden }) => hidden) })} on conflict do nothing`
+  const hidden = left.some((home) => home.hidden)
+  if (house) {
+    await sql`insert into residence ${sql({ personId: person, houseId: house, hidden })} on conflict do nothing`
+  }
 }
 
 export const deletePerson = action(z.object({ id: z.uuid() }), async (sql, { id }) => {

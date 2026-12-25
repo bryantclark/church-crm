@@ -1,9 +1,9 @@
 import { z } from 'zod'
 import { action, one } from '../action.ts'
-import type { Point } from '../route.ts'
-import { answers, saveAnswers, type Answer } from './answers.ts'
+import { point, type Point } from '../route.ts'
+import { answers, answersInput, saveAnswers, type Answer } from './answers.ts'
 import type { Field } from './fields.ts'
-import type { VisitResult } from './houses.ts'
+import { addressInput, visitResult, type VisitResult } from './houses.ts'
 
 export type Outing = {
   id: string
@@ -43,8 +43,8 @@ export const saveForm = action(
         : await sql<{ id: string }[]>`insert into form (name) values (${name}) returning id`,
     )
     await sql`delete from form_field where form_id = ${form.id}`
-    if (fieldIds.length)
-      await sql`insert into form_field ${sql(fieldIds.map((fieldId, position) => ({ formId: form.id, fieldId, position })))}`
+    const questions = fieldIds.map((fieldId, position) => ({ formId: form.id, fieldId, position }))
+    if (questions.length) await sql`insert into form_field ${sql(questions)}`
     return form
   },
 )
@@ -98,7 +98,7 @@ export const saveOuting = action(
     formId: z.uuid().nullable(),
     volunteerIds: z.array(z.uuid()),
     houseIds: z.array(z.uuid()).max(2000),
-    defaults: z.record(z.uuid(), z.json()).default({}),
+    defaults: answersInput.default({}),
   }),
   async (sql, { id, volunteerIds, houseIds, defaults, ...rest }) => {
     const outing = one(
@@ -125,13 +125,11 @@ export const deleteOuting = action(z.object({ id: z.uuid() }), async (sql, { id 
 /** Adds every public address inside an outline drawn on the map to this church's houses, and returns them all. */
 export const housesInside = action(
   z.object({
-    outline: z
-      .array(z.object({ lon: z.number(), lat: z.number() }))
-      .min(3)
-      .max(200),
+    outline: z.array(point).min(3).max(200),
   }),
   async (sql, { outline }) => {
-    const ring = [...outline, outline[0]!].map(({ lon, lat }) => `${lon} ${lat}`).join(', ')
+    const corners = outline.map(({ lon, lat }) => `${lon} ${lat}`)
+    const ring = [...corners, corners[0]].join(', ')
     const area = sql`st_geomfromtext(${`POLYGON((${ring}))`}, 4326)::geography`
     await sql`insert into house (address, unit, city, state, zip, location)
       select address, unit, city, state, zip, location from address_point
@@ -152,15 +150,16 @@ export const uploadVisits = action(
           id: z.uuid(),
           houseId: z.uuid(),
           visitedAt: z.coerce.date(),
-          result: z.enum(['no_answer', 'talked', 'declined', 'do_not_return']).nullable(),
-          answers: z.record(z.uuid(), z.json()),
+          result: visitResult.nullable(),
+          answers: answersInput,
         }),
       )
       .max(500),
   }),
   async (sql, { outingId, visits }) => {
-    for (const visit of visits)
+    for (const visit of visits) {
       await sql`select upload_visit(${visit.id}, ${outingId}, ${visit.houseId}, ${visit.visitedAt}, ${visit.result}, ${sql.json(visit.answers)})`
+    }
   },
 )
 
@@ -169,15 +168,7 @@ export const removeVisit = action(z.object({ id: z.uuid() }), async (sql, { id }
 })
 
 export const addMissingHouse = action(
-  z.object({
-    outingId: z.uuid(),
-    address: z.string().trim().min(1),
-    city: z.string().trim().min(1),
-    state: z.string().length(2),
-    zip: z.string().regex(/^\d{5}$/),
-    lon: z.number(),
-    lat: z.number(),
-  }),
+  addressInput.omit({ unit: true }).extend({ outingId: z.uuid(), ...point.shape }),
   async (sql, { outingId, address, city, state, zip, lon, lat }) =>
     one(
       await sql<{ id: string | null }[]>`

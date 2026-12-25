@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { vi } from 'vitest'
 import type { Role } from '../src/actions/church.ts'
+import type { Call } from '../src/api.ts'
 
 const codes = new Map<string, string>()
 vi.mock('../src/mail.ts', () => ({
@@ -32,44 +33,71 @@ export const post = (path: string, body?: unknown, headers: Record<string, strin
 
 export async function signIn(email: string) {
   await post('/api/auth/email-otp/send-verification-otp', { email, type: 'sign-in' })
-  const response = await post('/api/auth/sign-in/email-otp', { email, otp: codes.get(email) })
-  return {
-    token: response.headers.get('set-auth-token')!,
-    cookie: response.headers
-      .getSetCookie()
-      .map((c) => c.split(';')[0])
-      .join('; '),
-  }
+  const { headers } = await post('/api/auth/sign-in/email-otp', { email, otp: codes.get(email) })
+  const cookies = headers.getSetCookie().map((cookie) => cookie.split(';')[0])
+  return { token: headers.get('set-auth-token') ?? '', cookie: cookies.join('; ') }
 }
 
 /** Calls an action. Throws `403: message` and so on when it is refused. */
 export const caller =
-  (token: string, church?: string, viewAs?: string) =>
-  async (action: string, input?: unknown): Promise<any> => {
+  (token: string, church?: string, viewAs?: Role): Call =>
+  async (action, input) => {
     const response = await post(`/api/${action}`, input, {
       authorization: `Bearer ${token}`,
       ...(church && { 'x-church': church }),
       ...(viewAs && { 'x-view-as': viewAs }),
     })
-    const body = await response.json()
-    if (!response.ok) throw new Error(`${response.status}: ${body.error}`)
-    return body
+    if (!response.ok) throw new Error(`${response.status}: ${await response.text()}`)
+    return response.json() as never
   }
 
-export type Call = ReturnType<typeof caller>
+/** The item that matches. Fails the test when there is none. */
+export function find<T>(items: readonly T[], matches: (item: T) => boolean = () => true): T {
+  const found = items.find(matches)
+  if (found === undefined) throw new Error('Nothing matched')
+  return found
+}
+
+export const days = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString()
+export const at = (address: string) => ({ address, city: 'Dayton', state: 'OH', zip: '45402' })
+export const fieldNamed = async (call: Call, name: string) =>
+  find(await call('listFields'), (field) => field.name === name).id
+export const homeOf = async (call: Call, id: string) => find((await call('getPerson', { id })).houses).id
 
 /** A church with one signed-in person for each role. */
 export async function makeChurch() {
   const key = randomUUID().slice(0, 8)
-  const email = (role: Role) => `${role}-${key}@example.com`
-  const pastor = await signIn(email('pastor'))
-  const { id: church } = await caller(pastor.token)('createChurch', { name: `Church ${key}`, pastor: 'Pastor person' })
-  const as = { pastor: caller(pastor.token, church) } as Record<Role, Call>
-  const ids = {} as Record<Role, string>
-  for (const role of ['admin', 'visitation', 'attendance', 'outreach'] as const) {
-    ids[role] = (await as.pastor('setStaff', { email: email(role), name: `${role} person`, roles: [role] })).id
-    as[role] = caller((await signIn(email(role))).token, church)
+  const join = async (name: Role) => {
+    const { id } = await call('setStaff', {
+      email: `${name}-${key}@example.com`,
+      name: `${name} person`,
+      roles: [name],
+    })
+    const { token } = await signIn(`${name}-${key}@example.com`)
+    return { id, call: caller(token, church) }
   }
-  ids.pastor = (await as.pastor('listStaff'))[0].id
-  return { church, as, ids, pastor }
+  const pastor = await signIn(`pastor-${key}@example.com`)
+  const { id: church } = await caller(pastor.token)('createChurch', { name: `Church ${key}`, pastor: 'Pastor person' })
+  const call = caller(pastor.token, church)
+  const { id } = find(await call('listStaff'))
+  const staff = {
+    pastor: { id, call },
+    admin: await join('admin'),
+    visitation: await join('visitation'),
+    attendance: await join('attendance'),
+    outreach: await join('outreach'),
+  }
+  const { admin, visitation, attendance, outreach } = staff
+  return {
+    church,
+    pastor,
+    as: {
+      pastor: call,
+      admin: admin.call,
+      visitation: visitation.call,
+      attendance: attendance.call,
+      outreach: outreach.call,
+    },
+    ids: { pastor: id, admin: admin.id, visitation: visitation.id, attendance: attendance.id, outreach: outreach.id },
+  }
 }

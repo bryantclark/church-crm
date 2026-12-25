@@ -7,8 +7,9 @@ app.ontoolresult = ({ structuredContent }) => {
   if (!url) return
   const allowed = app.getHostCapabilities()?.sandbox?.csp?.frameDomains
   const element = document.createElement(allowed?.includes(new URL(url).origin) ? 'iframe' : 'button')
-  if (element.tagName === 'IFRAME') element.src = `${url}?panel`
-  else {
+  if (element.tagName === 'IFRAME') {
+    element.src = `${url}?panel`
+  } else {
     element.textContent = 'Open in Church Cards'
     element.onclick = () => app.openLink({ url })
   }

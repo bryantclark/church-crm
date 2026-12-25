@@ -6,6 +6,12 @@ export default defineConfig({
   test: {
     globalSetup: './test/database.ts',
     fileParallelism: false,
-    env: { DATABASE_APP: url('app'), DATABASE_AI: url('ai'), DATABASE_AUTH: url('auth') },
+    env: {
+      DATABASE_APP: url('app'),
+      DATABASE_AI: url('ai'),
+      DATABASE_AUTH: url('auth'),
+      GOOGLE_CLIENT_ID: 'id',
+      GOOGLE_CLIENT_SECRET: 'secret',
+    },
   },
 })

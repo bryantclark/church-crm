@@ -51,8 +51,9 @@ export const saveChurch = action(
     .partial(),
   async (sql, { lon, lat, ...rest }) => {
     if (Object.keys(rest).length) one(await sql`update church set ${sql(rest)} returning id`)
-    if (lon !== undefined && lat !== undefined)
+    if (lon !== undefined && lat !== undefined) {
       one(await sql`update church set location = st_point(${lon}, ${lat}, 4326) returning id`)
+    }
   },
 )
 
