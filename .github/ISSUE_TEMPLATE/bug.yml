@@ -1,0 +1,23 @@
+name: Something is broken
+description: Tell us what went wrong
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: "**Issues are public.** Leave out names, addresses and anything else about real people, and check your screenshots."
+  - type: textarea
+    attributes:
+      label: What happened, and what did you expect?
+    validations: { required: true }
+  - type: textarea
+    attributes:
+      label: How can we make it happen?
+      placeholder: |
+        1. Open an outing
+        2. Tap a house
+    validations: { required: true }
+  - type: dropdown
+    attributes:
+      label: Where?
+      options: [Website, iPhone, Android, Hosting, Assistant]
+    validations: { required: true }

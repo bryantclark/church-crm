@@ -1,0 +1,14 @@
+name: Idea
+description: Suggest something new or better
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: "**Issues are public.** Leave out names and anything else about real people."
+  - type: textarea
+    attributes:
+      label: What are you trying to do, and what gets in the way?
+    validations: { required: true }
+  - type: textarea
+    attributes:
+      label: What would help?

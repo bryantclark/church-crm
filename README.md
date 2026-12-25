@@ -29,4 +29,6 @@ npm run demo              # everything, with a made-up church, at localhost:3000
 
 `design/` holds the clickable design. Edit `src/`, then run `python3 build.py`.
 
+[Contributing](CONTRIBUTING.md) · [Reporting a security problem](SECURITY.md)
+
 MIT licensed. Addresses come from Overture Maps, and street maps from OpenStreetMap through OpenFreeMap.
