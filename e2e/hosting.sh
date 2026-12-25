@@ -46,12 +46,12 @@ backup=$(ls backups/before-999-pet-*.dump)
 docker compose stop app 2>/dev/null
 docker compose exec db dropdb -U postgres --force church_cards
 docker compose exec db createdb -U postgres church_cards
-docker compose exec -T db pg_restore -U postgres -d church_cards < "$backup"
+docker compose exec backup pg_restore -h db -U postgres -d church_cards "/$backup"
 docker compose up -d 2>/dev/null
 post listPeople '' | grep -q 'Mabel Stroud'
 [ "$(query "select count(*) from pet")" = 0 ]
 
 step 'tonight'\''s copy'
-pg_restore=$(docker compose exec -T db pg_restore -l < "$(ls backups/20*.dump)")
+pg_restore=$(docker compose exec -T backup pg_restore -l "/$(ls backups/20*.dump)")
 grep -q 'TABLE DATA public person' <<< "$pg_restore"
 echo 'Hosting works.'

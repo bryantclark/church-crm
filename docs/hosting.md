@@ -30,7 +30,7 @@ To find the edges, right-click two opposite corners on Google Maps. Each click s
 
 ## Backups
 
-A copy is saved to `backups/` every night and kept for two weeks. **Copy that folder somewhere else as well,** since a lost server takes its backups with it. The files hold everything, so keep them somewhere private.
+A copy is saved to `backups/` every night and kept for two weeks. **Copy that folder somewhere else as well,** since a lost server takes its backups with it. The files hold everything, so keep them somewhere private. Only the server's root account can read them, so copy them with `sudo`.
 
 To go back to a copy:
 
@@ -38,7 +38,7 @@ To go back to a copy:
 docker compose stop app
 docker compose exec db dropdb -U postgres --force church_cards
 docker compose exec db createdb -U postgres church_cards
-docker compose exec -T db pg_restore -U postgres -d church_cards < backups/2027-01-31.dump
+docker compose exec backup pg_restore -h db -U postgres -d church_cards /backups/2027-01-31.dump
 docker compose up -d
 ```
 
