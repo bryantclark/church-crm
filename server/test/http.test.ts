@@ -45,10 +45,30 @@ test('two of the same are refused without repeating what the database said', asy
   expect(await again.json()).toEqual({ error: 'That already exists.' })
 })
 
+test.each([
+  ['/api/auth/email-otp/send-verification-otp', 200_000],
+  ['/mcp', 200_000],
+  ['/api/importPeople', 11_000_000],
+])('%s refuses a huge request', async (path, size) => {
+  const response = await post(path, 'x'.repeat(size), headers)
+  expect(response.status).toBe(413)
+  expect(await response.json()).toEqual({ error: 'That is too large to send.' })
+})
+
+const ask = async (email: string) =>
+  (await post('/api/auth/email-otp/send-verification-otp', { email, type: 'sign-in' })).status
+
+test('nobody can be flooded with sign-in codes', async () => {
+  for (let n = 0; n < 10; n++) expect(await ask('busy@example.com')).toBe(200)
+  expect(await ask('busy@example.com')).toBe(429)
+  expect(await ask('Busy@Example.com')).toBe(429)
+  expect(await ask('calm@example.com')).toBe(200)
+})
+
 test('only Claude may show the app inside another page', async () => {
   const response = await app.request('/panel/panel.js')
   expect(response.headers.get('content-security-policy')).toMatch(
-    /^frame-ancestors https:\/\/\w+\.claudemcpcontent\.com https:\/\/claude\.ai$/,
+    /^frame-ancestors https:\/\/\w+\.claudemcpcontent\.com https:\/\/claude\.ai;/,
   )
   expect(response.headers.get('x-content-type-options')).toBe('nosniff')
 })

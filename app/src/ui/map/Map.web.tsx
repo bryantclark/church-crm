@@ -1,5 +1,6 @@
 import 'maplibre-gl/dist/maplibre-gl.css'
 import {
+  AttributionControl,
   Map as MapLibre,
   NavigationControl,
   setWorkerUrl,
@@ -37,10 +38,12 @@ export function Map(props: MapProps) {
       container,
       style: mapStyle,
       ...(center ? { center, zoom } : unitedStates),
-      attributionControl: { compact: true },
+      attributionControl: false,
       dragRotate: false,
       cooperativeGestures: props.inPage,
     })
+    // Both in one corner, so they stack and never cover each other.
+    created.addControl(new AttributionControl({ compact: true }), 'bottom-left')
     if (matchMedia('(pointer: fine)').matches) {
       created.addControl(new NavigationControl({ showCompass: false }), 'bottom-left')
     }
@@ -51,10 +54,10 @@ export function Map(props: MapProps) {
     const container = element.current
     if (!container) return undefined
     const created = create(container)
-    created.on('load', () => setMap(created))
     let hasStyle = false
     created.on('style.load', () => {
       hasStyle = true
+      setMap(created)
     })
     created.on('error', () => {
       if (!hasStyle) created.setStyle(plainStyle)

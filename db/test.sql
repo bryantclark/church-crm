@@ -162,6 +162,7 @@ select eq('adds a missing house', add_missing_house(id(1), '9 Elm St', '', 'Dayt
 select eq('cannot probe a known address', add_missing_house(id(1), '5 Oak St', '', 'Dayton', 'OH', '45402', -84.1, 39.7), null);
 select upload_visit(id(2), id(2), id(4), now(), 'talked', jsonb_build_object(id(3), 'later', id(4), 'hidden field'));
 select upload_visit(id(2), id(2), id(4), now(), 'talked', jsonb_build_object(id(3), 'later'));
+select eq('no outing is not an outing', can_upload(null), false);
 select denied('cannot upload to an outing they were not on', format('select upload_visit(%L, %L, %L, now(), null, %L)', id(8), id(9), id(4), '{}'));
 select upload_visit(id(1), id(1), id(3), now(), 'do_not_return', '{}');
 select eq('do not return flags the house', do_not_visit, true) from outing_map(id(1)) where address = '3 Oak St';

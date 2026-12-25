@@ -16,7 +16,7 @@ scripts/setup.sh
 docker compose up -d
 ```
 
-Open your web address and sign in. Choose **Set up a new church**, which makes you its pastor.
+Open your web address right away and sign in. Choose **Set up a new church**. Whoever does this first becomes the pastor.
 
 ## Load addresses
 

@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { serve } from '@hono/node-server'
 import { serveStatic } from '@hono/node-server/serve-static'
 import { Hono } from 'hono'
+import { bodyLimit } from 'hono/body-limit'
 import { cors } from 'hono/cors'
 import { PostgresError } from 'postgres'
 import { z } from 'zod'
@@ -27,11 +28,22 @@ app.use(async (c, next) => {
   await next()
   c.header('X-Content-Type-Options', 'nosniff')
   c.header('Referrer-Policy', 'same-origin')
-  c.header('Content-Security-Policy', `frame-ancestors https://${claudePanelHost} https://claude.ai`)
+  c.header(
+    'Content-Security-Policy',
+    `frame-ancestors https://${claudePanelHost} https://claude.ai; script-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'self'`,
+  )
+  if (env.URL.startsWith('https:')) c.header('Strict-Transport-Security', 'max-age=31536000')
 })
 if (process.env['NODE_ENV'] !== 'production') {
   app.use('/api/*', cors({ origin: (origin) => origin, exposeHeaders: ['set-auth-token'] }))
 }
+
+/** Keeps a huge request from using up the server's memory. Only a spreadsheet needs much room. */
+const limit = (maxSize: number) =>
+  bodyLimit({ maxSize, onError: (c) => c.json({ error: 'That is too large to send.' }, 413) })
+app.use('/api/auth/*', limit(100_000))
+app.use('/mcp', limit(100_000))
+app.use(limit(10_000_000))
 
 app.on(['GET', 'POST'], ['/api/auth/*', '/.well-known/*'], (c) => auth.handler(c.req.raw))
 

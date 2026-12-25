@@ -2,7 +2,7 @@ import { Check, ChevronDown, X } from 'lucide-react-native'
 import { useState, type ReactNode } from 'react'
 import { KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { IconButton, Tap } from './buttons'
+import { IconButton, pressed, Tap } from './buttons'
 import { Label, inputStyle } from './inputs'
 import { Grow, Row } from './layout'
 import { Item } from './lists'
@@ -69,7 +69,7 @@ export const Options = <V extends Value>({
     <Item
       key={option.value}
       first={index === 0}
-      aria-selected={option.value === value}
+      {...pressed(option.value === value)}
       onPress={() => onPick(option.value)}
     >
       <Grow>

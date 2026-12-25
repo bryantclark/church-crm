@@ -1,6 +1,14 @@
 import { type LucideIcon } from 'lucide-react-native'
 import { type ReactNode } from 'react'
-import { Pressable, StyleSheet, View, type PressableProps, type StyleProp, type ViewStyle } from 'react-native'
+import {
+  Platform,
+  Pressable,
+  StyleSheet,
+  View,
+  type PressableProps,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native'
 import { Row, Grow } from './layout'
 import { T } from './text'
 import { color, gradient } from './theme'
@@ -18,6 +26,9 @@ export const Tap = ({ style, disabled, ...props }: TapProps) => (
     style={({ pressed }) => [style, pressed && { opacity: 0.65 }, disabled && { opacity: 0.45 }]}
   />
 )
+
+/** Tells a screen reader that a button is on. Browsers and phones have different words for it. */
+export const pressed = (on?: boolean) => (Platform.OS === 'web' ? { 'aria-pressed': on } : { 'aria-selected': on })
 
 type ButtonProps = TapProps & {
   icon?: LucideIcon
@@ -85,12 +96,12 @@ export const Chip = ({
   dot?: string
 }) => (
   <Tap
-    aria-selected={on}
+    {...pressed(on)}
     {...props}
     style={[styles.chip, { backgroundColor: on ? color.deep : 'rgba(255, 255, 255, .78)' }, style]}
   >
     {dot && <View style={[styles.dot, { backgroundColor: dot }]} />}
-    <T weight={500} size={15} tone={on ? color.white : color.ink}>
+    <T weight={500} size={15} tone={on ? color.white : color.ink} style={{ flexShrink: 1 }}>
       {title}
     </T>
     {count !== undefined && (
@@ -114,7 +125,7 @@ export const Segments = <V,>({
     {options.map((option) => (
       <Tap
         key={option.name}
-        aria-selected={option.value === value}
+        {...pressed(option.value === value)}
         onPress={() => onChange(option.value)}
         style={[styles.segment, option.value === value && styles.segmentOn]}
       >
@@ -176,7 +187,15 @@ const styles = StyleSheet.create({
     boxShadow: 'inset 0 1px 1px rgba(255, 255, 255, .5), 0 6px 18px rgba(31, 98, 201, .28)',
   },
   round: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, paddingHorizontal: 16, borderRadius: 999 },
+  chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    minHeight: 44,
+    maxWidth: '100%',
+    paddingHorizontal: 16,
+    borderRadius: 999,
+  },
   dot: { width: 13, height: 13, borderRadius: 7, borderWidth: 1, borderColor: '#8fa8c4' },
   segments: { padding: 4, borderRadius: 999, backgroundColor: 'rgba(18, 64, 127, .08)' },
   segment: {

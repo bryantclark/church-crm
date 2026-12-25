@@ -47,7 +47,7 @@ export async function makeWorld(port: number, show = false) {
     server.stdout.on('data', (chunk: Buffer) => {
       log += String(chunk)
       if (show) process.stdout.write(chunk)
-      for (const [, email = '', digits = ''] of String(chunk).matchAll(/Mail to (\S+): (\d{6})/g)) {
+      for (const [, email = '', digits = ''] of String(chunk).matchAll(/Mail to (\S+): (\d{8})/g)) {
         codes.set(email, digits)
       }
       if (log.includes('is running')) resolve()

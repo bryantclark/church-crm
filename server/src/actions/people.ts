@@ -94,9 +94,15 @@ export const savePerson = action(
     if (changed) await saveAnswers(sql, 'person', id, changed)
     if (address !== undefined) await moveTo(sql, id, address)
     if (addressHidden !== undefined) await sql`update residence set hidden = ${addressHidden} where person_id = ${id}`
-    return { id }
+    const isOnCalendars = existing && [rest.name, address, addressHidden].some((change) => change !== undefined)
+    return { id, visits: isOnCalendars ? await openVisits(sql, id) : [] }
   },
+  (who, { visits }) => syncCalendars(who, visits),
 )
+
+/** Who is due to visit someone, so their calendars can be kept right. */
+const openVisits = (sql: Sql, person: string) =>
+  sql<{ userId: string }[]>`select user_id from assignment where person_id = ${person} and completed_at is null`
 
 const addPerson = async (sql: Sql, row: object) =>
   one(await sql<{ id: string }[]>`insert into person ${sql({ status: 'visitor', ...row })} returning id`).id
@@ -117,9 +123,7 @@ async function moveTo(sql: Sql, person: string, address: z.infer<typeof addressI
 export const deletePerson = action(
   z.object({ id: z.uuid() }),
   async (sql, { id }) => {
-    const visits = await sql<
-      { userId: string }[]
-    >`select user_id from assignment where person_id = ${id} and completed_at is null`
+    const visits = await openVisits(sql, id)
     one(await sql`delete from person where id = ${id} returning id`)
     await sql`insert into access_log (action) values ('delete')`
     return visits

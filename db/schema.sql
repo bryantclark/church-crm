@@ -366,7 +366,7 @@ $$;
 -- Leaders may join any outing. Volunteers keep this after it ends so offline phones can still upload.
 create function can_upload(outing uuid) returns boolean
   language sql stable security definer set search_path = public, pg_temp
-  as $$ select outing = any (my_outings(include_ended => true))
+  as $$ select coalesce(outing = any (my_outings(include_ended => true)), false)
     or has_role('pastor', 'admin') and exists (select from outing o where o.id = outing and o.church_id = current_church()) $$;
 
 create function gathering_is_open(gathering uuid) returns boolean
@@ -470,7 +470,8 @@ create policy outreach_read on field_value for select
 create policy own_write on access_log for insert with check (user_id = me() and my_roles() <> '{}');
 create policy pastor_read on access_log for select using ((select has_role('pastor')));
 
-create policy own on calendar using (user_id = me() and my_roles() <> '{}');
+-- Someone who left can still have their calendar cleaned up.
+create policy own on calendar using (user_id = me()) with check (user_id = me() and my_roles() <> '{}');
 create policy pastor on ai_access using ((select has_role('pastor')));
 create policy own on suggestion using (user_id = me() and (select has_role('pastor', 'admin')));
 

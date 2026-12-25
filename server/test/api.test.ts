@@ -70,6 +70,7 @@ const rules: { [K in ActionName]: Rule<K> } = {
   churches: { sees: { pastor: 1, admin: 1, visitation: 1, attendance: 1, outreach: 1 } },
   getChurch: {},
   saveChurch: { input: () => ({ absenceWeeks: 3 }), allowed: ['pastor'] },
+  disconnectAssistants: {},
   allowAssistants: { input: () => ({ allow: true }), allowed: ['pastor'] },
   listStaff: { sees: { pastor: 5, admin: 5, visitation: 1, attendance: 1, outreach: 1 } },
   setStaff: { input: () => ({ email: 'x@example.com', name: 'X', roles: ['admin'] }), allowed: ['pastor'] },
