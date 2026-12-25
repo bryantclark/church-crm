@@ -16,7 +16,7 @@ The [README](README.md#working-on-it) covers setup. [docs/design.md](docs/design
 
 1. Fork the repository and make a branch.
 2. Keep it to one change, and say what it does and why.
-3. Run `npm run check` and `npm test`. GitHub runs both again, and they have to pass.
+3. Run `npm run fix`, `npm run check` and `npm test`. GitHub runs the last two again, and they have to pass.
 
 Only @bryantclark merges, and changes go in as one commit each.
 

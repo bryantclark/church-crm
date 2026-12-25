@@ -1,0 +1,10 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "ignore": ["design/**"],
+  "ignoreBinaries": ["psql", "dropdb"],
+  "workspaces": {
+    "server": {
+      "ignore": ["panel/**"]
+    }
+  }
+}

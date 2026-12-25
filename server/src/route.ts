@@ -6,7 +6,7 @@ export type Point = z.infer<typeof point>
 const rad = Math.PI / 180
 
 /** Straight-line miles. */
-export function miles(a: Point, b: Point) {
+function miles(a: Point, b: Point) {
   const x = (b.lon - a.lon) * rad * Math.cos(((a.lat + b.lat) / 2) * rad)
   return Math.hypot(x, (b.lat - a.lat) * rad) * 3959
 }

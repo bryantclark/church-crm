@@ -23,7 +23,8 @@ npm run demo              # everything, with a made-up church, at localhost:3000
 
 | | |
 |---|---|
-| `npm run check` | Types |
+| `npm run check` | Formatting, lint rules, unused code and types |
+| `npm run fix` | Fixes formatting and what it can of the lint rules |
 | `npm test` | Permissions, server, app and browser tests |
 | `npm run demo` and `EXPO_PUBLIC_SERVER=http://localhost:3000 npm start -w app` | The app, reloading as you edit |
 

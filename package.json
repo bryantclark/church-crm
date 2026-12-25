@@ -9,7 +9,8 @@
   ],
   "type": "module",
   "scripts": {
-    "check": "npm run check --workspaces",
+    "check": "oxfmt --check && oxlint && knip && npm run check --workspaces",
+    "fix": "oxlint --fix && oxfmt",
     "test": "db/test.sh && npm test --workspaces",
     "demo": "npm run demo -w e2e"
   },

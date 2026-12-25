@@ -1,5 +1,5 @@
-import type { LayerSpecification } from '@maplibre/maplibre-gl-style-spec'
 import type { Feature, FeatureCollection, Geometry } from 'geojson'
+import type { LayerSpecification } from 'maplibre-gl'
 import type { StyleProp, ViewStyle } from 'react-native'
 import type { Point } from '../../lib/place'
 import { color } from '../theme'

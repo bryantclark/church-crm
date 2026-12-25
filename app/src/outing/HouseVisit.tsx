@@ -35,7 +35,7 @@ export function HouseVisit({ house, outing, onMoved, canMark }: HouseVisitProps)
   const visit = found?.mine ? found : null
   const state = stateOf(house, visits)
   const { number, street } = splitAddress(house.address)
-  const set = (changes: Changes) => visit && change(visit, changes)
+  const set = (changes: Changes) => visit && change(visit.id, changes)
   const done = () => setMode('choose')
 
   return (

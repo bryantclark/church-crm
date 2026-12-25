@@ -1,9 +1,7 @@
 import { useState } from 'react'
-import { useAction, type Output } from '../lib/api'
+import { useAction } from '../lib/api'
 import { matches, nameOf, toggle } from '../lib/format'
 import { Chip, Row, SearchBox, Stack, T } from '../ui'
-
-export type PersonRow = Output<'listPeople'>[number]
 
 /** Choose several people. Shows the chosen ones first, then whatever the search finds. */
 export function PeoplePicker({
