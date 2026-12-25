@@ -4,12 +4,15 @@
   "private": true,
   "main": "expo-router/entry",
   "scripts": {
+    "prestart": "npm run map-worker",
     "start": "expo start",
     "ios": "expo run:ios",
     "android": "expo run:android",
+    "prebuild": "npm run map-worker",
     "build": "expo export --platform web",
     "check": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "map-worker": "mkdir -p public && cp $(node -p \"require.resolve('maplibre-gl/dist/maplibre-gl-worker.mjs')\") public/map-worker.mjs"
   },
   "dependencies": {
     "expo": "^58.0.0",

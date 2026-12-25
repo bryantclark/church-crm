@@ -28,7 +28,7 @@ test('reads a messy spreadsheet', () => {
 test('writes a spreadsheet that cannot run formulas', () => {
   const text = toSheet({
     person: [{ id: 1, name: '=HYPERLINK("x")', status: 'member' }], house: [{ id: 2, address: '1 Elm St', unit: '', city: 'Dayton', state: 'OH', zip: '45402' }],
-    residence: [{ person_id: 1, house_id: 2 }], field: [{ id: 3, name: 'Phone', applies_to: 'person' }], field_value: [{ person_id: 1, field_id: 3, value: '555' }],
+    residence: [{ personId: 1, houseId: 2 }], field: [{ id: 3, name: 'Phone', appliesTo: 'person' }], field_value: [{ personId: 1, fieldId: 3, value: '555' }],
   })
   expect(text).toContain(`"'=HYPERLINK(""x"")",member,1 Elm St,,Dayton,OH,45402,555`)
 })

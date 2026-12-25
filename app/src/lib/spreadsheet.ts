@@ -78,14 +78,12 @@ export function toPeople(rows: string[][], targets: (string | null)[], fields: F
 }
 
 /** One row per person, for opening in Excel or Google Sheets. */
-export function toSheet(everything: Output<'exportAll'>) {
-  type Table = Record<string, unknown>[]
-  const { person, house, residence, field, field_value: answers } = everything as Record<string, Table>
-  const homes = new Map(house!.map((row) => [row.id, row]))
-  const homeOf = new Map(residence!.map((row) => [row.person_id, homes.get(row.house_id)]))
-  const fields = field!.filter((row) => row.applies_to === 'person')
-  const answerOf = new Map(answers!.map((row) => [`${row.person_id} ${row.field_id}`, row.value]))
-  return Papa.unparse(person!.map((row) => {
+export function toSheet({ person, house, residence, field, field_value: answers }: Pick<Output<'exportAll'>, 'person' | 'house' | 'residence' | 'field' | 'field_value'>) {
+  const homes = new Map(house.map((row) => [row.id, row]))
+  const homeOf = new Map(residence.map((row) => [row.personId, homes.get(row.houseId)]))
+  const fields = field.filter((row) => row.appliesTo === 'person')
+  const answerOf = new Map(answers.map((row) => [`${row.personId} ${row.fieldId}`, row.value]))
+  return Papa.unparse(person.map((row) => {
     const home = homeOf.get(row.id)
     return {
       Name: row.name, Status: row.status, 'Street address': home?.address, Unit: home?.unit, City: home?.city, State: home?.state, 'ZIP code': home?.zip,

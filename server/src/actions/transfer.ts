@@ -30,8 +30,8 @@ export const exportAll = action(z.void(), async (sql) => {
   await sql`insert into access_log (action) values ('export')`
   const tables = ['church', 'person', 'house', 'residence', 'field', 'field_value', 'note', 'assignment', 'gathering',
     'attendance', 'form', 'form_field', 'outing', 'outing_house', 'outing_volunteer', 'visit'] as const
-  const everything: Record<string, unknown[]> = {}
+  const everything = {} as Record<(typeof tables)[number], Record<string, unknown>[]>
   for (const table of tables)
-    everything[table] = (await sql<{ row: unknown }[]>`select to_jsonb(t) as row from ${sql(table)} t`).map(({ row }) => row)
+    everything[table] = (await sql<{ row: Record<string, unknown> }[]>`select to_jsonb(t) as row from ${sql(table)} t`).map(({ row }) => row)
   return everything
 })

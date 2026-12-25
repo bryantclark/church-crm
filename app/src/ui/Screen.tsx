@@ -1,9 +1,9 @@
-import { router } from 'expo-router'
+import { router, usePathname } from 'expo-router'
 import { ChevronLeft } from 'lucide-react-native'
 import type { ReactNode } from 'react'
-import { KeyboardAvoidingView, ScrollView, View } from 'react-native'
+import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { useMe } from '../lib/roles'
+import { pages, useMe } from '../lib/roles'
 import { useSession } from '../lib/session'
 import { AccountButton } from './Account'
 import { Grow, Row, T, Tap } from './basics'
@@ -26,15 +26,21 @@ export const BackButton = ({ title = 'Back' }: { title?: string }) => (
   </Tap>
 )
 
-export const Backdrop = ({ children }: { children: ReactNode }) => <View style={[{ flex: 1 }, backdrop]}>{children}</View>
+/** Phones slide one page over another, so each needs its own background. The website has one behind everything. */
+export function Backdrop({ children }: { children: ReactNode }) {
+  const shared = useWide() && Platform.OS === 'web' && !!useMe().church
+  return <View style={[{ flex: 1 }, !shared && backdrop]}>{children}</View>
+}
 
 export function Header({ title, back, action }: { title?: string; back?: boolean; action?: ReactNode }) {
   const wide = useWide()
   const { top } = useSafeAreaInsets()
+  const path = usePathname()
+  const inSidebar = wide && Object.values(pages).some((page) => page.path === path)
   return (
-    <Row style={{ paddingTop: top + (wide ? 28 : 16), paddingHorizontal: wide ? 24 : 20, paddingBottom: 18, minHeight: 50 }}>
+    <Row style={{ paddingTop: top + (wide ? 28 : 16), paddingHorizontal: wide ? 24 : 20, paddingBottom: 18, minHeight: 50, alignItems: back && title ? 'flex-start' : 'center' }}>
       <Grow style={{ gap: 10 }}>
-        {back && <BackButton />}
+        {back && !inSidebar && <BackButton />}
         {title && <T as="h1" size={wide ? 36 : 32}>{title}</T>}
       </Grow>
       {action}
@@ -55,7 +61,7 @@ export function Screen({ title, back, action, footer, children, width = 1100 }: 
           <Header title={title} back={back} action={action} />
           <View style={{ paddingHorizontal: wide ? 24 : 16, gap: 14, maxWidth: width + 48 }}>{children}</View>
         </ScrollView>
-        {footer && <View style={{ position: 'absolute', left: 16, right: 16, bottom: dock, maxWidth: width }}>{footer}</View>}
+        {footer && <View style={{ position: 'absolute', left: wide ? 24 : 16, right: wide ? 24 : 16, bottom: dock, maxWidth: width }}>{footer}</View>}
       </KeyboardAvoidingView>
     </Backdrop>
   )

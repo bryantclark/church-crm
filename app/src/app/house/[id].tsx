@@ -13,6 +13,7 @@ export default function House() {
   const [asking, setAsking] = useState(false)
   const update = useChange('updateHouse', () => setAsking(false))
   if (!house) return <Screen back><Problem error={error} /></Screen>
+  const answers = house.answers.filter(({ value }) => lead || value !== null)
   const { number, street } = splitAddress(house.address)
 
   return (
@@ -30,7 +31,7 @@ export default function House() {
           <T as="h3">Who lives here</T>
           <List items={house.people} empty="No one on record" render={(person, first) =>
             <PersonItem key={person.id} person={person} first={first} onPress={() => router.push(`/person/${person.id}`)} />} />
-          {house.answers.length > 0 && <List items={house.answers} render={(answer, first) => (
+          {answers.length > 0 && <List items={answers} render={(answer, first) => (
             <Item key={answer.id} first={first}><Grow>{lead
               ? <AnswerInput question={answer} value={answer.value} onChange={(value) => update.mutate({ id, answers: { [answer.id]: value as string } })} />
               : <AnswerText answer={answer} />}</Grow></Item>

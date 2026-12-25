@@ -4,7 +4,7 @@ import { Inter_600SemiBold } from '@expo-google-fonts/inter/600SemiBold'
 import { Inter_700Bold } from '@expo-google-fonts/inter/700Bold'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { useFonts } from 'expo-font'
-import { Stack } from 'expo-router'
+import { DefaultTheme, Stack, ThemeProvider } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
 import { queries } from '../lib/api'
 import { useMe } from '../lib/roles'
@@ -13,16 +13,24 @@ import { Shell } from '../ui/Shell'
 import { ChooseChurch } from '../ui/ChooseChurch'
 import { Backdrop } from '../ui'
 
+const theme = { ...DefaultTheme, colors: { ...DefaultTheme.colors, background: 'transparent' } }
+
 export default function Layout() {
   const [ready] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold })
   return (
     <QueryClientProvider client={queries}>
       <StatusBar style="dark" />
-      {ready ? <Pages /> : <Backdrop>{null}</Backdrop>}
+      <ThemeProvider value={theme}>{ready ? <Pages /> : <Backdrop>{null}</Backdrop>}</ThemeProvider>
     </QueryClientProvider>
   )
 }
 
+/** Every page has to be listed. Expo opens any page left out to people who are signed out. */
+const tabs = ['index', 'attendance', 'outings', 'visits', 'map', 'more']
+const others = [
+  'followup', 'route', 'meet', 'plan', 'fields', 'access', 'settings', 'import', 'suggestions/index', 'suggestions/[batch]',
+  'person/[id]', 'house/[id]', 'outing/[id]', 'connect',
+]
 const quick = { animation: 'none' } as const
 
 function Pages() {
@@ -30,10 +38,10 @@ function Pages() {
   const stack = (
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Protected guard={!!token}>
-        {['index', 'attendance', 'outings', 'visits', 'map', 'more'].map((name) => <Stack.Screen key={name} name={name} options={quick} />)}
+        {tabs.map((name) => <Stack.Screen key={name} name={name} options={quick} />)}
+        {others.map((name) => <Stack.Screen key={name} name={name} />)}
       </Stack.Protected>
       <Stack.Screen name="sign-in" options={quick} />
-      <Stack.Screen name="connect" options={quick} />
     </Stack>
   )
   return token ? <SignedIn>{stack}</SignedIn> : stack

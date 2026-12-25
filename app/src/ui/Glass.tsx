@@ -12,10 +12,10 @@ export function Glass({ style, children, ...props }: ViewProps) {
   return (
     <View {...props} style={[{ borderRadius, boxShadow: shadow, backgroundColor: Platform.OS === 'android' ? 'rgba(247, 251, 255, .94)' : undefined }, style]}>
       {Platform.OS !== 'android' && (
-        <BlurView intensity={60} tint="light" style={[StyleSheet.absoluteFill, { borderRadius, overflow: 'hidden' }]} />
+        <BlurView intensity={60} tint="light" style={[StyleSheet.absoluteFill, { zIndex: -1, borderRadius, overflow: 'hidden' }]} />
       )}
       <View style={[StyleSheet.absoluteFill, {
-        borderRadius, backgroundColor: 'rgba(255, 255, 255, .5)', borderWidth: 1, borderColor: 'rgba(255, 255, 255, .8)',
+        zIndex: -1, borderRadius, backgroundColor: 'rgba(255, 255, 255, .5)', borderWidth: 1, borderColor: 'rgba(255, 255, 255, .8)',
       }]} />
       {children}
     </View>

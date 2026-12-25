@@ -3,5 +3,5 @@
   "private": true,
   "license": "MIT",
   "type": "module",
-  "workspaces": ["server", "app"]
+  "workspaces": ["server", "app", "e2e"]
 }

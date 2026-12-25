@@ -1,8 +1,10 @@
 import 'maplibre-gl/dist/maplibre-gl.css'
-import { GeoJSONSource, Map as MapLibre, NavigationControl } from 'maplibre-gl'
+import { GeoJSONSource, Map as MapLibre, NavigationControl, setWorkerUrl } from 'maplibre-gl'
 import { useEffect, useRef, useState } from 'react'
 import { View } from 'react-native'
 import { bounds, layers, mapStyle, paddingOf, sources, unitedStates, type MapProps, type SourceName } from './layers'
+
+setWorkerUrl('/map-worker.mjs')
 
 export function Map(props: MapProps) {
   const element = useRef<HTMLDivElement>(null)
@@ -15,7 +17,7 @@ export function Map(props: MapProps) {
     const created = new MapLibre({
       container: element.current!, style: mapStyle, center, zoom, attributionControl: { compact: true }, dragRotate: false,
     })
-    created.addControl(new NavigationControl({ showCompass: false }), 'bottom-left')
+    if (matchMedia('(pointer: fine)').matches) created.addControl(new NavigationControl({ showCompass: false }), 'bottom-left')
     created.on('load', () => {
       for (const [name, data] of Object.entries(sources(latest.current))) created.addSource(name, { type: 'geojson', data })
       for (const layer of layers) created.addLayer(layer)
@@ -40,6 +42,13 @@ export function Map(props: MapProps) {
     if (!map) return
     for (const [name, value] of Object.entries(sources(latest.current))) map.getSource<GeoJSONSource>(name as SourceName)?.setData(value)
   }, [map, data])
+
+  // Keeps the map's own buttons and credits clear of floating panels.
+  const { right = 0, bottom = 0 } = props.inset ?? {}
+  useEffect(() => {
+    const controls = element.current!.querySelector<HTMLElement>('.maplibregl-control-container')!
+    Object.assign(controls.style, { position: 'absolute', inset: `0 ${right}px ${bottom}px 0`, pointerEvents: 'none' })
+  }, [right, bottom])
 
   const { center, zoom = 17 } = props
   const box = center ? null : bounds(props)?.join()

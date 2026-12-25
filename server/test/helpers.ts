@@ -49,7 +49,7 @@ export async function makeChurch() {
   const key = randomUUID().slice(0, 8)
   const email = (role: Role) => `${role}-${key}@example.com`
   const pastor = await signIn(email('pastor'))
-  const { id: church } = await caller(pastor.token)('createChurch', { name: `Church ${key}` })
+  const { id: church } = await caller(pastor.token)('createChurch', { name: `Church ${key}`, pastor: 'Pastor person' })
   const as = { pastor: caller(pastor.token, church) } as Record<Role, Call>
   const ids = {} as Record<Role, string>
   for (const role of ['admin', 'visitation', 'attendance', 'outreach'] as const) {

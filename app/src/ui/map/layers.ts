@@ -19,6 +19,8 @@ export type MapProps = {
   zoom?: number
   /** Space hidden behind floating panels. */
   padding?: { top?: number; right?: number; bottom?: number; left?: number }
+  /** Space at the edges where the map's credits would be covered. */
+  inset?: { right?: number; bottom?: number }
   onDot?: (id: string) => void
   onTap?: (point: Point) => void
   style?: StyleProp<ViewStyle>

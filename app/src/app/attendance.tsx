@@ -87,6 +87,8 @@ function Roster({ gathering, picker }: { gathering: Output<'listGatherings'>[num
       <T as="h3">{title}</T>
       <Row wrap gap={10}>
         {group.map((person) => <Tile key={person.id} person={person} onPress={() => mark.mutate({ ...person, present: !person.present })} />)}
+        {/* Empty tiles keep the last row the same width as the others. */}
+        {Array.from({ length: 6 }, (_, index) => <View key={index} style={{ flexGrow: 1, flexBasis: 160, maxWidth: 260 }} />)}
       </Row>
     </Stack>
   )

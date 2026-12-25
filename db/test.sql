@@ -184,12 +184,13 @@ select login(7, 1);
 select eq('naming another church shows nothing', count(*), 0::bigint) from person;
 select login(8);
 select eq('no role sees nothing', (select count(*) from person) + (select count(*) from field) + (select count(*) from church), 0::bigint);
-select create_church('New') as new_church \gset
+select create_church('New', 'Pat') as new_church \gset
 select set_config('app.church_id', :'new_church', true);
 select eq('new church gets default fields', count(*), 11::bigint) from field;
 select eq('and a survey', count(*), 3::bigint) from form_field;
 select eq('and shows in my churches', array_agg(name), '{New}') from my_churches();
 select eq('and its creator is pastor', my_roles(), '{pastor}');
+select eq('and has a name', name, 'Pat') from app_user where id = me();
 select set_config('app.user_id', '', true);
 select eq('logged out sees nothing', count(*), 0::bigint) from person;
 

@@ -7,8 +7,8 @@ export type Role = z.infer<typeof role>
 export const churches = action(z.void(), (sql) => sql<{ id: string; name: string; roles: Role[] }[]>`
   select id, name, roles::text[] from my_churches()`)
 
-export const createChurch = action(z.object({ name: z.string().trim().min(1) }), async (sql, { name }) =>
-  one(await sql<{ id: string }[]>`select create_church(${name}) as id`))
+export const createChurch = action(z.object({ name: z.string().trim().min(1), pastor: z.string().trim().min(1) }), async (sql, { name, pastor }) =>
+  one(await sql<{ id: string }[]>`select create_church(${name}, ${pastor}) as id`))
 
 export const getChurch = action(z.void(), async (sql) => one(await sql<{
   id: string; name: string; timezone: string; absenceWeeks: number; contactExpiryMonths: number
@@ -47,7 +47,7 @@ export const listStaff = action(z.void(), (sql) => sql<{ id: string; name: strin
   group by u.id order by min(m.role), u.name`)
 
 export const setStaff = action(
-  z.object({ email: z.email().toLowerCase(), name: z.string().trim(), roles: z.array(role) }),
+  z.object({ email: z.email().toLowerCase(), name: z.string().trim().min(1), roles: z.array(role) }),
   async (sql, { email, name, roles }) =>
     one(await sql<{ id: string }[]>`select set_staff(${email}, ${name}, ${roles}::staff_role[]) as id`),
 )

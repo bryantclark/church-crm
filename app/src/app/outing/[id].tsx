@@ -10,7 +10,7 @@ import { follow } from '../../outing/location'
 import { change, discard, finish, mark, openOuting, outingState, useOuting, visitAt, type House, type Visit } from '../../outing/store'
 import { nearest, Tracker } from '../../outing/track'
 import {
-  Bar, Button, Chip, Glass, Grow, Item, Link, List, Notice, NumberTile, Panel, Row, Screen, Sheet, Stack, T, backdrop, color, useDock, useWide,
+  Backdrop, Bar, Button, Chip, Glass, Grow, Item, Link, List, Notice, NumberTile, Panel, Row, Screen, Sheet, Stack, T, color, useDock, useWide,
 } from '../../ui'
 import { Map } from '../../ui/map/Map'
 import type { Point } from '../../ui/map/layers'
@@ -113,27 +113,27 @@ export default function LiveOuting() {
   )
 
   return (
-    <View style={[{ flex: 1 }, backdrop]}>
+    <Backdrop>
       <Map label="Outing map. Visited houses are blue." style={StyleSheet.absoluteFill} onDot={setPicked} me={me}
         center={following && me ? me : picked && house ? house : undefined} zoom={18}
-        padding={wide ? { right: 430 } : { top: top + 70, bottom: dock + 260 }}
+        padding={wide ? { right: 430 } : { top: top + 70, bottom: dock + 260 }} inset={wide ? { right: 410 } : { bottom: dock }}
         dots={current.houses.map((one) => ({
           id: one.id, lon: one.lon, lat: one.lat, ...looks[kindOf(one)], size: 13, text: splitAddress(one.address).number, ring: one.id === house?.id,
         }))} />
       <View style={{ position: 'absolute', left: 16, right: 16, top: top + (wide ? 16 : 10) }}>{buttons}</View>
       {wide
-        ? <View style={{ position: 'absolute', right: 16, top: 16, bottom: 16, width: 392 }}>
-            <ScrollView contentContainerStyle={{ gap: 14 }}>
+        ? <View style={{ position: 'absolute', right: 0, top: 0, bottom: 0, width: 424 }}>
+            <ScrollView contentContainerStyle={{ gap: 14, padding: 16 }}>
               {panel}
-              <List items={mine} render={(visit, first) => {
+              {mine.length > 0 && <List items={mine} render={(visit, first) => {
                 const at = current.houses.find((one) => one.id === visit.houseId)
                 return <Item key={visit.id} first={first} onPress={() => setPicked(visit.houseId)}><Grow><T weight={600}>{at?.address}</T><T as="small">{time(visit.visitedAt)}</T></Grow>
                   <T as="small">{visit.result ? resultNames[visit.result] : 'No result yet'}</T></Item>
-              }} />
+              }} />}
             </ScrollView>
           </View>
         : <View style={{ position: 'absolute', left: 12, right: 12, bottom: dock }}>{panel}</View>}
-    </View>
+    </Backdrop>
   )
 }
 
@@ -193,7 +193,7 @@ function HouseVisit({ house, onMoved, canMark }: { house: House; onMoved: (house
           <Stack gap={22} style={{ paddingHorizontal: 20 }}>
             {[...questions, ...extras].map((question) => (
               <AnswerInput key={question.id} question={question}
-                value={visit.answers[question.id] ?? extras.find(({ id }) => id === question.id)?.value ?? null}
+                value={visit.answers[question.id] ?? null}
                 onChange={(value) => set({ answers: { ...visit.answers, [question.id]: value }, result: visit.result ?? (questions.length ? 'talked' : null) })} />
             ))}
             <Button kind="main" title="Save and keep walking" onPress={() => setMode('choose')} />

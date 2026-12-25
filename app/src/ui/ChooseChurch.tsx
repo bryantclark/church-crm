@@ -10,6 +10,7 @@ export function ChooseChurch({ error }: { error: Error | null }) {
   const { data: churches = [] } = useAction('churches')
   const [adding, setAdding] = useState(false)
   const [name, setName] = useState('')
+  const [pastor, setPastor] = useState('')
   const create = useChange('createChurch', ({ id }) => setSession({ church: id }))
   const [only, second] = churches
   useEffect(() => {
@@ -20,8 +21,10 @@ export function ChooseChurch({ error }: { error: Error | null }) {
     return (
       <Centered title="Set up your church">
         <Panel pad>
-          <Field title="Church name" value={name} onChangeText={setName} autoFocus />
-          <Button kind="main" title="Create" disabled={!name.trim() || create.isPending} onPress={() => create.mutate({ name })} />
+          <Field title="Church name" value={name} onChangeText={setName} autoCapitalize="words" autoFocus />
+          <Field title="Your name" value={pastor} onChangeText={setPastor} autoCapitalize="words" />
+          <T as="small">You will be the pastor here. You can add more pastors later.</T>
+          <Button kind="main" title="Create" disabled={!name.trim() || !pastor.trim() || create.isPending} onPress={() => create.mutate({ name, pastor })} />
           <Problem error={create.error} />
         </Panel>
         <Link title="Back" onPress={() => setAdding(false)} />

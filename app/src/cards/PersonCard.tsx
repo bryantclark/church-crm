@@ -23,6 +23,7 @@ export function PersonCard({ id, startEditing = false, onDeleted }: { id: string
   if (!person) return <Problem error={error} />
 
   const [home] = person.houses
+  const answers = person.answers.filter(({ value }) => editing || value !== null)
   const came = person.weeks.filter(Boolean).length
   const edit = (changes: Omit<Parameters<typeof save.mutate>[0], 'id'>) => save.mutate({ id, ...changes })
 
@@ -78,7 +79,7 @@ export function PersonCard({ id, startEditing = false, onDeleted }: { id: string
             </Grow>
           </Item>
         )}
-        {person.answers.map((answer, index) => (
+        {answers.map((answer, index) => (
           <Item key={answer.id} first={!index && !home && !editing}>
             <Grow>{editing
               ? <AnswerInput question={answer} value={answer.value} onChange={(value) => edit({ answers: { [answer.id]: value as string } })} />

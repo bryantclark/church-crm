@@ -482,12 +482,13 @@ create policy own on suggestion using (user_id = me() and (select has_role('past
 -- App functions ----------------------------------------------------------------------------------
 
 -- Creates a church with the caller as pastor and a starter set of fields.
-create function create_church(name text) returns uuid
+create function create_church(name text, pastor text) returns uuid
   language plpgsql security definer set search_path = public, pg_temp as $$
 declare church uuid; survey uuid;
 begin
   insert into church (name) values (create_church.name) returning id into church;
   insert into membership values (church, me(), 'pastor');
+  update app_user u set name = pastor where u.id = me();
   insert into field (church_id, applies_to, name, type, visible_to, position) values
     (church, 'person', 'Phone', 'phone', '{pastor,admin,visitation}', 1),
     (church, 'person', 'Email', 'email', '{pastor,admin,visitation}', 2),

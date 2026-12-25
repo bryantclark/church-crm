@@ -58,11 +58,12 @@ export async function openOuting(id: string) {
   }
 }
 
-/** Marks a house as visited. Returns nothing when it already is, or should be skipped. */
+/** Marks a house as visited, with what is handed out at every house. Does nothing when it already is, or should be skipped. */
 export function mark(house: House) {
-  if (house.doNotVisit || house.skip || visitAt(house.id) || !state.outingId) return
+  if (house.doNotVisit || house.skip || visitAt(house.id) || !state.outing) return
+  const answers = Object.fromEntries(state.outing.defaults.filter(({ value }) => value !== null).map(({ id, value }) => [id, value]))
   update({
-    visits: [{ id: uuid(), houseId: house.id, visitedAt: new Date().toISOString(), result: null, answers: {}, mine: true, sent: false }, ...state.visits],
+    visits: [{ id: uuid(), houseId: house.id, visitedAt: new Date().toISOString(), result: null, answers, mine: true, sent: false }, ...state.visits],
   })
   void send()
 }
